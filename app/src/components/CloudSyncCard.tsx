@@ -4,14 +4,15 @@
 // sync now, or open another shop that exists on their account (e.g. one created on another phone).
 
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Cloud, CloudOff, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Cloud, CloudOff, KeyRound, RefreshCw } from 'lucide-react'
 import type { Business } from '../db/types'
 import { setSetting } from '../db/db'
-import { getCurrentCloudUser, signOut } from '../lib/auth'
+import { changePassword, getCurrentCloudUser, signOut } from '../lib/auth'
 import { claimInvitesCloud, isCloudEnabled, myBusinessesCloud, type CloudBusinessRow } from '../lib/supabase'
 import { fullSync, getSyncState, isSyncableBusiness, restoreFromCloud, type SyncState } from '../lib/sync'
 import { CloudLogin } from './CloudLogin'
-import { Btn, Sheet } from './ui'
+import { Btn, Sheet, inputCls } from './ui'
+import { useToast } from '../store'
 
 function ago(iso: string | null) {
   if (!iso) return 'never'
@@ -27,6 +28,10 @@ export function CloudSyncCard({ business }: { business: Business }) {
   const [others, setOthers] = useState<CloudBusinessRow[]>([])
   const [loginOpen, setLoginOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
+  const [newPw, setNewPw] = useState('')
+  const [pwErr, setPwErr] = useState('')
+  const toast = useToast()
 
   const refresh = useCallback(async () => {
     setState(await getSyncState())
@@ -68,7 +73,12 @@ export function CloudSyncCard({ business }: { business: Business }) {
   if (!isSyncableBusiness(business.id)) {
     return (
       <Card icon={<CloudOff className="h-5 w-5" />} tone="grey" title="Demo shop — not synced"
-        text="The demo account lives only on this device. Sign out of the demo and sign in with your own account to sync." />
+        text="The demo shop lives only on this device and is never uploaded. To save real entries and see them on every device, sign in and use your own shop.">
+        <Btn tone="blue" className="mt-3 w-full" onClick={async () => {
+          await setSetting('activeBusiness', '') // the demo stays on this device; open sign-in / shop setup
+          location.href = '/'
+        }}>Sign in &amp; open my real shop</Btn>
+      </Card>
     )
   }
 
@@ -83,7 +93,7 @@ export function CloudSyncCard({ business }: { business: Business }) {
         text={
           signedIn
             ? `${account} · last sync ${ago(state?.lastOkAt ?? null)}${state?.pending ? ` · ${state.pending} change(s) waiting` : ''}`
-            : 'Sign in with the same mobile number or email on every device to see the same entries everywhere.'
+            : 'Sign in with your email and password on every device to see the same entries everywhere.'
         }
       >
         {error && <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{error}</p>}
@@ -92,6 +102,9 @@ export function CloudSyncCard({ business }: { business: Business }) {
             <>
               <Btn tone="blue" className="flex-1" disabled={busy} onClick={syncNow}>
                 <span className="inline-flex items-center gap-1.5"><RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} /> Sync now</span>
+              </Btn>
+              <Btn tone="ghost" onClick={() => { setNewPw(''); setPwErr(''); setPwOpen(true) }}>
+                <span className="inline-flex items-center gap-1.5"><KeyRound className="h-4 w-4" /> Password</span>
               </Btn>
               <Btn tone="ghost" onClick={async () => { await signOut(); await refresh() }}>Sign out</Btn>
             </>
@@ -111,6 +124,23 @@ export function CloudSyncCard({ business }: { business: Business }) {
           </div>
         )}
       </Card>
+
+      <Sheet open={pwOpen} onClose={() => setPwOpen(false)} title="Change password">
+        <form onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          const r = await changePassword(newPw)
+          setBusy(false)
+          if (!r.ok) return setPwErr(r.error || 'Could not change password')
+          setPwOpen(false)
+          toast({ text: 'Password changed', tone: 'ok' })
+        }}>
+          <input className={inputCls} type="password" autoComplete="new-password" autoFocus value={newPw}
+            onChange={(e) => setNewPw(e.target.value)} placeholder="New password (6+ characters)" aria-label="New password" />
+          {pwErr && <p className="mt-2 text-sm font-semibold text-[#FF3B30]">{pwErr}</p>}
+          <Btn tone="blue" type="submit" className="mt-3 w-full" disabled={busy || newPw.length < 6}>Save password</Btn>
+        </form>
+      </Sheet>
 
       <Sheet open={loginOpen} onClose={() => setLoginOpen(false)} title="Sign in to sync">
         <CloudLogin

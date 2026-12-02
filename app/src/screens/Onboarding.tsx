@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight, Check, ShieldAlert, Sparkles, Zap } from 'lucide-react'
 import { AppIcon } from '../components/AppIcon'
@@ -8,7 +8,7 @@ import { setLanguage } from '../i18n'
 import { BUSINESS_TYPES, createBusiness } from '../db/seed'
 import type { Business, BusinessType } from '../db/types'
 import { setSetting } from '../db/db'
-import { setPin, verifyOtp, sendOtp } from '../lib/auth'
+import { hasCloudSession, setPin, verifyOtp, sendOtp } from '../lib/auth'
 import { isCloudEnabled, claimInvitesCloud, myBusinessesCloud, type CloudBusinessRow } from '../lib/supabase'
 import { ensureCloudOrg, fullSync, restoreFromCloud } from '../lib/sync'
 import { CloudLogin } from '../components/CloudLogin'
@@ -72,6 +72,12 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
       setRestoring(false)
     }
   }
+
+  // Already signed in (e.g. coming from the demo shop's "open my real shop"): skip the login form.
+  useEffect(() => {
+    if (step !== 'phone' || !isCloudEnabled()) return
+    hasCloudSession().then((yes) => { if (yes) afterSignIn({ phone: '', email: '' }) })
+  }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDemoLogin = async () => {
     try {

@@ -4,22 +4,11 @@
 // Add a user by email or mobile, optionally straight into an existing shop; disable / re-enable access.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshCw, Search, ShieldCheck, UserPlus } from 'lucide-react'
-import { apiFetch, isCloudEnabled } from '../lib/supabase'
+import { KeyRound, RefreshCw, Search, ShieldCheck, UserPlus } from 'lucide-react'
+import { adminCreateUser, adminListUsers, adminSetDisabled, adminSetPassword, isCloudEnabled, type AdminShop as Shop, type AdminUser } from '../lib/supabase'
+import type { MemberRole } from '../db/types'
 import { useToast } from '../store'
 import { Btn, cx, inputCls } from '../components/ui'
-
-type Shop = { id: string; orgId: string; name: string }
-type AdminUser = {
-  id: string
-  email: string | null
-  phone: string | null
-  name: string
-  createdAt: string
-  lastSignInAt: string | null
-  disabled: boolean
-  shops: (Shop & { role: string })[]
-}
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never')
 
@@ -31,16 +20,17 @@ export function AdminUsers() {
   const [shops, setShops] = useState<Shop[]>([])
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ contact: '', name: '', orgId: '', role: 'editor' })
+  const [form, setForm] = useState({ contact: '', password: '', name: '', orgId: '', role: 'editor' })
 
   const load = useCallback(async () => {
     try {
-      const r = await apiFetch<{ users: AdminUser[]; shops: Shop[] }>('/api/admin/users')
+      const r = await adminListUsers()
       setUsers(r.users)
       setShops(r.shops)
       setState('ready')
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
+      if (/JWT|not signed in|session/i.test(msg)) { setError('Sign in to the cloud first: More → Sign in to sync.'); setState('error'); return }
       setError(msg)
       setState(/only the platform admin/i.test(msg) ? 'denied' : 'error')
     }
@@ -55,12 +45,9 @@ export function AdminUsers() {
     e.preventDefault()
     setBusy(true)
     try {
-      const r = await apiFetch<{ created: boolean }>('/api/admin/users', {
-        method: 'POST',
-        body: { contact: form.contact, name: form.name, orgId: form.orgId || undefined, role: form.role },
-      })
-      toast({ text: r.created ? `${form.contact} can now sign in` : `${form.contact} already had an account${form.orgId ? ' — added to the shop' : ''}`, tone: 'ok' })
-      setForm({ contact: '', name: '', orgId: '', role: 'editor' })
+      const r = await adminCreateUser({ email: form.contact.trim(), password: form.password, name: form.name.trim(), orgId: form.orgId || undefined, role: form.role as MemberRole })
+      toast({ text: r.created ? `${form.contact} can now sign in with the password you set` : `${form.contact} already had an account${form.orgId ? ' — added to the shop' : ' (password unchanged)'}`, tone: 'ok' })
+      setForm({ contact: '', password: '', name: '', orgId: '', role: 'editor' })
       await load()
     } catch (err) {
       toast({ text: err instanceof Error ? err.message : 'Could not add user', tone: 'info' })
@@ -71,9 +58,22 @@ export function AdminUsers() {
   const toggle = async (u: AdminUser) => {
     setBusy(true)
     try {
-      await apiFetch('/api/admin/users', { method: 'PATCH', body: { id: u.id, disabled: !u.disabled } })
+      await adminSetDisabled(u.id, !u.disabled)
       toast({ text: `${u.email || u.phone} ${u.disabled ? 'enabled' : 'disabled'}`, tone: 'ok' })
       await load()
+    } catch (err) {
+      toast({ text: err instanceof Error ? err.message : 'Failed', tone: 'info' })
+    }
+    setBusy(false)
+  }
+
+  const resetPassword = async (u: AdminUser) => {
+    const pw = window.prompt(`New password for ${u.email || u.phone} (at least 6 characters):`)
+    if (!pw) return
+    setBusy(true)
+    try {
+      await adminSetPassword(u.id, pw)
+      toast({ text: `Password changed for ${u.email || u.phone}. Share it with them.`, tone: 'ok' })
     } catch (err) {
       toast({ text: err instanceof Error ? err.message : 'Failed', tone: 'info' })
     }
@@ -101,14 +101,19 @@ export function AdminUsers() {
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
         <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
-        <p className="text-xs text-neutral-500">Hisaab is invite-only. People can sign in only after you add them here.</p>
+        <p className="text-xs text-neutral-500">Hisaab is invite-only. Add someone with a starting password, share it with them, and they sign in with email + password. If the email already has an account, only the shop access is added.</p>
       </div>
 
-      <form onSubmit={add} className="apple-card grid gap-3 p-4 md:grid-cols-[1.4fr_1fr_1.2fr_0.8fr_auto] md:items-end">
+      <form onSubmit={add} className="apple-card grid gap-3 p-4 md:grid-cols-3 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr_0.8fr_auto] md:items-end">
         <label className="text-xs font-semibold text-neutral-500">
-          Email or mobile
-          <input className={cx(inputCls, 'mt-1 h-10 text-sm')} required value={form.contact}
-            onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="name@shop.com or 98xxxxxxxx" />
+          Email
+          <input className={cx(inputCls, 'mt-1 h-10 text-sm')} type="email" required value={form.contact}
+            onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="name@shop.com" />
+        </label>
+        <label className="text-xs font-semibold text-neutral-500">
+          Starting password
+          <input className={cx(inputCls, 'mt-1 h-10 text-sm')} type="text" autoComplete="new-password" value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="6+ characters" />
         </label>
         <label className="text-xs font-semibold text-neutral-500">
           Name (optional)
@@ -170,12 +175,17 @@ export function AdminUsers() {
                   </td>
                   <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs text-neutral-500 sm:table-cell">{when(u.createdAt)}</td>
                   <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs text-neutral-500 sm:table-cell">{when(u.lastSignInAt)}</td>
-                  <td className="px-4 py-2.5 text-right">
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                    <button type="button" disabled={busy} onClick={() => resetPassword(u)} title="Set a new password"
+                      className="apple-press mr-1.5 inline-flex h-7 w-7 items-center justify-center rounded-full bg-neutral-100 align-middle text-neutral-600 dark:bg-[#2C2C2E] dark:text-neutral-300">
+                      <KeyRound className="h-3.5 w-3.5" />
+                    </button>
+                    {u.isAdmin ? <span className="rounded-full bg-[#5856D6]/15 px-3 py-1 text-xs font-semibold text-[#5856D6]">Platform admin</span> :
                     <button type="button" disabled={busy} onClick={() => toggle(u)}
                       className={cx('apple-press rounded-full px-3 py-1 text-xs font-semibold',
                         u.disabled ? 'bg-[#FF3B30]/10 text-[#D70015]' : 'bg-[#34C759]/15 text-[#1C7430] dark:text-[#30D158]')}>
                       {u.disabled ? 'Disabled — enable' : 'Active — disable'}
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               ))}

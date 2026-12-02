@@ -203,27 +203,33 @@ export async function fetchOrgMembers(orgId: string): Promise<{ members: MemberR
   return { members, invites }
 }
 
-/** Call one of this app's server routes (app/api/*) as the signed-in user. Throws with the server's message. */
-export async function apiFetch<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!supabase) throw new Error('Cloud is not configured')
-  const token = (await supabase.auth.getSession()).data.session?.access_token
-  if (!token) throw new Error('Sign in to the cloud first (More → Sign in to sync)')
-  const res = await fetch(path, {
-    method: init.method ?? 'GET',
-    headers: { Authorization: `Bearer ${token}`, ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`)
-  return json as T
+  const { data, error } = await supabase.rpc(fn, args)
+  if (error) throw new Error(error.message.replace(/^.*?:\s*(?=Only|Not|Invalid|Password|New person|That is|A shop|Shop not|User not|You cannot)/, ''))
+  return data as T
 }
 
-/** Add a team member. Sign-ups are closed, so the server creates their login if needed and adds them to the shop. */
-export async function inviteMemberCloud(orgId: string, contact: string, role: MemberRole): Promise<boolean> {
+/** Add a team member by email. Sign-ups are closed, so a new person gets a login with this starting password. */
+export async function inviteMemberCloud(orgId: string, email: string, role: MemberRole, password?: string, name?: string): Promise<{ created: boolean }> {
   if (role === 'owner') throw new Error('A shop has only one owner')
-  await apiFetch('/api/team/invite', { method: 'POST', body: { orgId, contact, role } })
-  return true
+  return rpc('team_add_member', { p_org: orgId, p_email: email.trim(), p_role: role, p_password: password || null, p_name: name || '' })
 }
+
+// ---- Platform admin (people listed in public.platform_admins) ----
+export type AdminShop = { id: string; orgId: string; name: string }
+export type AdminUser = {
+  id: string; email: string | null; phone: string | null; name: string; createdAt: string; lastSignInAt: string | null
+  disabled: boolean; isAdmin: boolean; shops: (AdminShop & { role: string })[]
+}
+export const isPlatformAdminCloud = () => rpc<boolean>('is_platform_admin')
+export const adminListUsers = () => rpc<{ users: AdminUser[]; shops: AdminShop[] }>('admin_list_users')
+export const adminCreateUser = (o: { email: string; password: string; name?: string; orgId?: string; role?: MemberRole }) =>
+  rpc<{ user_id: string; created: boolean }>('admin_create_user', {
+    p_email: o.email, p_password: o.password, p_name: o.name ?? '', p_org: o.orgId || null, p_role: o.role ?? 'editor',
+  })
+export const adminSetPassword = (userId: string, password: string) => rpc<void>('admin_set_password', { p_user: userId, p_password: password })
+export const adminSetDisabled = (userId: string, disabled: boolean) => rpc<void>('admin_set_disabled', { p_user: userId, p_disabled: disabled })
 
 export async function removeMemberCloud(orgId: string, userId: string): Promise<boolean> {
   if (!supabase) return false

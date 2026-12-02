@@ -1,17 +1,19 @@
 'use client'
 
-// Real sign-in against Supabase: phone OTP (needs an SMS provider in Supabase) or an email code.
-// Only methods switched on in Supabase (Auth → Providers) are offered.
+// Real sign-in against Supabase. Hisaab is invite-only: an admin (or shop owner) creates the login
+// with a starting password, so email + password is the default. Email code and mobile OTP are
+// offered too when switched on in Supabase (mobile needs an SMS provider).
 
 import { useEffect, useRef, useState } from 'react'
-import { Mail, Smartphone } from 'lucide-react'
-import { sendOtp, verifyOtp, type LoginMethod } from '../lib/auth'
+import { KeyRound, Mail, Smartphone } from 'lucide-react'
+import { sendOtp, signInWithPassword, verifyOtp, type LoginMethod } from '../lib/auth'
 import { getAuthProviders, supabase } from '../lib/supabase'
 import { Btn, cx, inputCls } from './ui'
 
 export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (contact: { phone: string; email: string }) => void; initialPhone?: string }) {
   const [providers, setProviders] = useState<{ phone: boolean; email: boolean } | null>(null)
-  const [method, setMethod] = useState<LoginMethod>('phone')
+  const [method, setMethod] = useState<LoginMethod | 'password'>('password')
+  const [password, setPassword] = useState('')
   const [phone, setPhone] = useState(initialPhone)
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -28,7 +30,7 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
   useEffect(() => {
     getAuthProviders().then((p) => {
       setProviders(p)
-      if (!p.phone && p.email) setMethod('email')
+      if (!p.email && p.phone) setMethod('phone')
     })
   }, [])
 
@@ -43,21 +45,33 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
 
   const contact = method === 'phone' ? phone.replace(/\D/g, '') : email.trim()
   const validContact = method === 'phone' ? contact.length === 10 : /^\S+@\S+\.\S+$/.test(contact)
+  const otpMethod: LoginMethod = method === 'phone' ? 'phone' : 'email'
 
   const send = async () => {
     if (!validContact) return setErr(method === 'phone' ? 'Enter a 10-digit mobile number' : 'Enter a valid email address')
     setBusy(true)
     setErr('')
-    const r = await sendOtp(contact, method)
+    const r = await sendOtp(contact, otpMethod)
     setBusy(false)
     if (r.success) setSent(true)
     else setErr(r.error || 'Could not send the code')
   }
 
+  const passwordSignIn = async () => {
+    if (!validContact) return setErr('Enter a valid email address')
+    if (!password) return setErr('Enter your password')
+    setBusy(true)
+    setErr('')
+    const r = await signInWithPassword(contact, password)
+    setBusy(false)
+    if (r.ok) finish({ phone: '', email: contact.toLowerCase() })
+    else setErr(r.error || 'Sign-in failed')
+  }
+
   const verify = async () => {
     setBusy(true)
     setErr('')
-    const r = await verifyOtp(contact, code, method)
+    const r = await verifyOtp(contact, code, otpMethod)
     setBusy(false)
     if (r.ok) finish({ phone: method === 'phone' ? contact : '', email: method === 'email' ? contact.toLowerCase() : '' })
     else setErr(r.error || 'Wrong code')
@@ -77,22 +91,27 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (sent) verify()
+        if (method === 'password') passwordSignIn()
+        else if (sent) verify()
         else send()
       }}
     >
-      {providers.phone && providers.email && !sent && (
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800">
-          {(['phone', 'email'] as const).map((m) => (
+      {!sent && (
+        <div className="mb-4 flex gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800">
+          {([
+            ['password', 'Password', KeyRound, providers.email],
+            ['email', 'Email code', Mail, providers.email],
+            ['phone', 'Mobile', Smartphone, providers.phone],
+          ] as const).filter((x) => x[3]).map(([m, label, Icon]) => (
             <button
               key={m}
               type="button"
               onClick={() => { setMethod(m); setErr('') }}
-              className={cx('flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold',
+              className={cx('flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold',
                 method === m ? 'bg-white text-neutral-900 shadow-sm dark:bg-[#2C2C2E] dark:text-white' : 'text-neutral-500')}
             >
-              {m === 'phone' ? <Smartphone className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
-              {m === 'phone' ? 'Mobile' : 'Email'}
+              <Icon className="h-4 w-4" />
+              {label}
             </button>
           ))}
         </div>
@@ -110,8 +129,13 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
             <input className={`${inputCls} text-lg`} type="email" inputMode="email" autoFocus autoComplete="email"
               value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Email" />
           )}
+          {method === 'password' && (
+            <input className={`${inputCls} mt-2 text-lg`} type="password" autoComplete="current-password"
+              value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Password" />
+          )}
           <p className="mt-2 text-xs text-neutral-500">
             Use the same {method === 'phone' ? 'number' : 'email'} on every device to see the same data.
+            {method === 'password' && ' No account? Hisaab is invite-only: ask your admin or shop owner.'}
           </p>
         </>
       ) : (
@@ -130,8 +154,9 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
 
       {err && <p className="mt-3 text-sm font-semibold text-[#FF3B30]" role="alert">{err}</p>}
 
-      <Btn tone="blue" type="submit" className="mt-4 w-full" disabled={busy || (sent ? code.length < 6 : !validContact)}>
-        {busy ? 'Please wait…' : sent ? 'Verify & continue' : 'Send code'}
+      <Btn tone="blue" type="submit" className="mt-4 w-full"
+        disabled={busy || (method === 'password' ? !validContact || !password : sent ? code.length < 6 : !validContact)}>
+        {busy ? 'Please wait…' : method === 'password' ? 'Sign in' : sent ? 'Verify & continue' : 'Send code'}
       </Btn>
     </form>
   )

@@ -58,6 +58,7 @@ export function ProfileOrgSheet({
   const [newMemberName, setNewMemberName] = useState('')
   const [newMemberPhone, setNewMemberPhone] = useState('')
   const [newMemberRole, setNewMemberRole] = useState<MemberRole>('editor')
+  const [newMemberPassword, setNewMemberPassword] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<OrgMember | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -191,9 +192,12 @@ export function ProfileOrgSheet({
 
     if (business.orgId && isCloudEnabled() && newMemberPhone.trim()) {
       try {
-        await inviteMemberCloud(business.orgId, newMemberPhone.trim(), newMemberRole)
+        const r = await inviteMemberCloud(business.orgId, newMemberPhone.trim(), newMemberRole, newMemberPassword, newMemberName.trim())
+        setNewMemberPassword('')
         toast({
-          text: `${newMemberPhone.trim()} added. They can now sign in with it.`,
+          text: r.created
+            ? `${newMemberPhone.trim()} can now sign in with the password you set.`
+            : `${newMemberPhone.trim()} already had an account. Added to this shop.`,
           tone: 'ok',
         })
       } catch (err: any) {
@@ -548,16 +552,29 @@ export function ProfileOrgSheet({
                     />
                   </Field>
 
-                  <Field label="Phone / Mobile (Optional)">
+                  <Field label={isCloudEnabled() ? 'Email (their login)' : 'Phone / Mobile (Optional)'}>
                     <input
-                      type="tel"
+                      type={isCloudEnabled() ? 'email' : 'tel'}
                       value={newMemberPhone}
                       onChange={(e) => setNewMemberPhone(e.target.value)}
-                      placeholder="+91 9876543210"
+                      placeholder={isCloudEnabled() ? 'rahul@example.com' : '+91 9876543210'}
                       className={inputCls}
                     />
                   </Field>
                 </div>
+
+                {isCloudEnabled() && (
+                  <Field label="Starting password (only for someone new)">
+                    <input
+                      type="text"
+                      autoComplete="new-password"
+                      value={newMemberPassword}
+                      onChange={(e) => setNewMemberPassword(e.target.value)}
+                      placeholder="At least 6 characters — share it with them"
+                      className={inputCls}
+                    />
+                  </Field>
+                )}
 
                 <Field label="Select Role in Organization">
                   <div className="grid grid-cols-3 gap-2">

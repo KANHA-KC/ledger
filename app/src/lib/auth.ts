@@ -47,6 +47,26 @@ function explain(msg: string, method: LoginMethod): string {
   return msg
 }
 
+/** Email + password sign-in (accounts are created by an admin or a shop owner). */
+export async function signInWithPassword(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isCloudEnabled() || !supabase) return { ok: false, error: 'Cloud is not configured' }
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+  if (error || !data.session) {
+    const m = (error?.message || '').toLowerCase()
+    if (m.includes('invalid login')) return { ok: false, error: 'Wrong email or password. Hisaab is invite-only: ask your admin if you do not have an account.' }
+    if (m.includes('banned')) return { ok: false, error: 'This account has been disabled. Contact your admin.' }
+    return { ok: false, error: error?.message || 'Sign-in failed' }
+  }
+  return { ok: true }
+}
+
+export async function changePassword(password: string): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Cloud is not configured' }
+  if (password.length < 6) return { ok: false, error: 'Use at least 6 characters' }
+  const { error } = await supabase.auth.updateUser({ password })
+  return error ? { ok: false, error: error.message } : { ok: true }
+}
+
 /** Send a one-time code by SMS (phone) or email. */
 export async function sendOtp(contact: string, method: LoginMethod = 'phone'): Promise<{ success: boolean; error?: string }> {
   if (!isCloudEnabled() || !supabase) return { success: true } // offline demo mode

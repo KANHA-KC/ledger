@@ -17,6 +17,7 @@ import { Btn, CatIcon, Chip, Confirm, Field, Sheet, cx } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
 import { AppIcon } from '../components/AppIcon'
+import { isSystemCategory } from '../components/CategoryNav'
 
 export function Categories() {
   const { t } = useTranslation()
@@ -39,7 +40,7 @@ export function Categories() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [search, setSearch] = useState('')
 
-  const list = categories.filter((c) => c.direction === dir)
+  const list = categories.filter((c) => c.direction === dir && !isSystemCategory(c))
   const query = search.trim().toLowerCase()
   const queryDeva = hasDevanagari(query) ? query : toDevanagari(query).toLowerCase()
 
