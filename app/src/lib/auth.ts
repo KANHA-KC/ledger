@@ -5,7 +5,6 @@ import { getSetting, setSetting } from '../db/db'
 import { isCloudEnabled, supabase } from './supabase'
 
 export const DEMO_OTP = '123456'
-export const DEMO_PIN = '1234'
 
 export type LoginMethod = 'phone' | 'email'
 
@@ -26,9 +25,14 @@ export async function setPin(pin: string) {
   await setSetting('pinHash', await sha(pin))
 }
 
+/** The PIN lock is optional: signing in to the account is enough. It is on once a PIN is set here. */
+export async function hasPin(): Promise<boolean> {
+  return !!(await getSetting<string>('pinHash', ''))
+}
+
 export async function checkPin(pin: string) {
   const stored = await getSetting<string>('pinHash', '')
-  if (!stored) return pin === DEMO_PIN // only before any PIN was ever set
+  if (!stored) return false
   return stored === (await sha(pin))
 }
 

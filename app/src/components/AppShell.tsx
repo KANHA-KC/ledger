@@ -11,6 +11,7 @@ import { markDirty, startSyncLoop } from '../lib/sync'
 import { renameLegacyDefaults } from '../db/seed'
 import { checkAndRunScheduledBackup } from '../lib/backup'
 import { removeLeftoverDemoShop } from '../lib/removeDemo'
+import { hasPin } from '../lib/auth'
 import { DataProvider, ToastProvider } from '../store'
 import { Layout } from './Layout'
 import { Onboarding } from '../screens/Onboarding'
@@ -60,6 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         const renamed = await renameLegacyDefaults(b.id).catch(() => [] as string[])
         for (const cid of renamed) markDirty('categories', b.id, cid)
       }
+      if (!(await hasPin())) setLocked(false) // no PIN set → the app opens straight away
       setBusiness(b ?? null)
       purgeBin().catch(() => {})
       startSyncLoop()
@@ -73,11 +75,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (document.hidden) {
         hiddenAt.current = Date.now()
       } else if (hiddenAt.current && Date.now() - hiddenAt.current > RELOCK_AFTER_MS) {
-        setLocked(true)
+        hasPin().then((yes) => yes && setLocked(true))
       }
     }
     document.addEventListener('visibilitychange', h)
-    return () => document.removeEventListener('visibilitychange', h)
+    const lockNow = () => hasPin().then((yes) => yes && setLocked(true))
+    window.addEventListener('hisaab_lock', lockNow)
+    return () => {
+      document.removeEventListener('visibilitychange', h)
+      window.removeEventListener('hisaab_lock', lockNow)
+    }
   }, [])
 
   const onSettings = useCallback((s: { numerals: 'latn' | 'deva'; highContrast: boolean }) => {

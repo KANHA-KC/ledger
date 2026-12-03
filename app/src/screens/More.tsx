@@ -33,7 +33,7 @@ import { AdminLink } from '../components/AdminLink'
 import { db, getSetting, setSetting } from '../db/db'
 import { useData, useToast } from '../store'
 import { setLanguage } from '../i18n'
-import { checkPin, setPin } from '../lib/auth'
+import { checkPin, hasPin, setPin } from '../lib/auth'
 import { exportAll } from '../lib/export'
 import { exportLocalDeviceBackup } from '../lib/backup'
 import { BackupSheet } from '../components/BackupSheet'
@@ -64,6 +64,10 @@ export function More({
   const [reset, setReset] = useState(false)
   const [resetText, setResetText] = useState('')
   const [lockAsk, setLockAsk] = useState(false)
+  const [pinOn, setPinOn] = useState(true)
+  useEffect(() => {
+    hasPin().then(setPinOn)
+  }, [])
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [backupOpen, setBackupOpen] = useState(false)
   const [profileSheetOpen, setProfileSheetOpen] = useState(false)
@@ -308,10 +312,10 @@ export function More({
           <AppleListItem
             icon={<Lock className="h-4 w-4" />}
             iconBg="bg-[#007AFF]"
-            title={t('more.pin') || 'Change 4-Digit Passcode'}
-            subtitle="Update the app unlock PIN"
+            title={pinOn ? t('more.pin') || 'Change 4-Digit Passcode' : 'Set app PIN'}
+            subtitle={pinOn ? 'Update the app unlock PIN' : 'Optional: ask for a 4-digit PIN when the app opens'}
             chevron
-            onClick={() => setPinStep('old')}
+            onClick={() => setPinStep(pinOn ? 'old' : 'new')}
           />
           <AppleListItem
             icon={<Shield className="h-4 w-4" />}
@@ -319,7 +323,7 @@ export function More({
             title={t('more.lock') || 'Lock App Now'}
             subtitle="Requires passcode to re-enter"
             chevron
-            onClick={() => setLockAsk(true)}
+            onClick={() => (pinOn ? setLockAsk(true) : setPinStep('new'))}
           />
           <AppleListItem
             icon={<Users className="h-4 w-4" />}
@@ -433,6 +437,7 @@ export function More({
               title={t('onb.pinTitle') || 'Enter New 4-Digit Passcode'}
               onDone={async (p) => {
                 await setPin(p)
+                setPinOn(true)
                 setPinStep(null)
                 toast({ text: t('add.saved') || 'New passcode saved', tone: 'ok' })
               }}

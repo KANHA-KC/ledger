@@ -31,8 +31,6 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
   const [type, setType] = useState<BusinessType | null>(null)
   const [name, setName] = useState('')
   const [opening, setOpening] = useState('')
-  // Signing in on a new device: the account may already have a shop on the server.
-  const [restored, setRestored] = useState<Business | null>(null)
   const [shops, setShops] = useState<CloudBusinessRow[]>([])
   const [restoring, setRestoring] = useState(false)
 
@@ -42,8 +40,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
     try {
       const b = await restoreFromCloud(row)
       await setSetting('activeBusiness', b.id)
-      setRestored(b)
-      setStep('pin')
+      onDone(b) // signed in with the account: no extra PIN needed (it can be turned on in Settings)
     } catch (e) {
       setErr('Could not download your shop: ' + (e instanceof Error ? e.message : String(e)))
     } finally {
@@ -63,7 +60,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
         setStep('choose')
         return
       }
-      setStep('pin') // brand-new account → create a shop after the PIN
+      setStep('biz') // brand-new account → create the shop
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     } finally {
@@ -350,8 +347,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
             return
           }
           await setPin(p)
-          if (restored) onDone(restored)
-          else setStep('biz')
+          setStep('biz')
         }}
       />
     )
