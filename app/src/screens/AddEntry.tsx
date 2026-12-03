@@ -358,6 +358,14 @@ export function AddEntry() {
             </button>
           )
         })}
+        <button
+          type="button"
+          onClick={() => nav(`/categories?dir=${dir}&add=1`)}
+          className="apple-press flex min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[#007AFF]/40 p-2 text-[#007AFF] hover:bg-[#007AFF]/5 dark:text-[#0A84FF]"
+        >
+          <span className="text-2xl leading-none">+</span>
+          <span className="text-xs font-semibold">{t('cat.new')}</span>
+        </button>
       </div>
 
       {/* Details Inset Section */}

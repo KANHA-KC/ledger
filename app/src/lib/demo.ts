@@ -221,6 +221,7 @@ export async function loginWithDemoAccount(forceFresh = false): Promise<Business
       ownerPhone: DEMO_PHONE,
       language: 'hi',
       openingCash: 2500000, // ₹25,000 in paise
+      starterCategories: true,
     })
     const bizId = biz.id
 

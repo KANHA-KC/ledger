@@ -4,6 +4,7 @@
 // under their parent. Each item links to /category/<id>, which shows that category's entries as a table.
 
 import { useMemo } from 'react'
+import { Plus } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { Category } from '../db/types'
@@ -108,7 +109,14 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
             {g.label}
           </div>
           {g.items.length === 0 && (
-            <div className="px-3 py-1 text-xs text-neutral-400">{lang === 'hi' ? 'कोई श्रेणी नहीं' : 'No categories'}</div>
+            <Link
+              href={`/categories?dir=${g.dir}&add=1`}
+              onClick={onNavigate}
+              className="apple-press flex h-9 items-center gap-2.5 rounded-xl pl-3 pr-2 text-sm font-medium text-[#007AFF] hover:bg-neutral-100 dark:text-[#0A84FF] dark:hover:bg-[#2C2C2E]"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              {lang === 'hi' ? 'श्रेणी जोड़ें' : 'Add category'}
+            </Link>
           )}
           {g.items.map(({ cat, kids }) => (
             <div key={cat.id} className="flex flex-col gap-0.5">

@@ -20,6 +20,7 @@ import { AppIcon } from '../components/AppIcon'
 import { isSystemCategory } from '../components/CategoryNav'
 
 export function Categories() {
+  const [edit, setEdit] = useState<Category | 'new' | null>(null)
   const { t } = useTranslation()
   const [sp] = useSearchParams()
   const { categories, nm, business, txns, accounts, parties } = useData()
@@ -32,8 +33,8 @@ export function Categories() {
     if (d === 'in' || d === 'out') {
       setDir(d)
     }
+    if (sp?.get('add') === '1') setEdit('new') // opened from "Add category" in the menu
   }, [sp])
-  const [edit, setEdit] = useState<Category | 'new' | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [switchSheetCat, setSwitchSheetCat] = useState<Category | null>(null)
   const [selectedSwitchCat, setSelectedSwitchCat] = useState<Category | null>(null)
@@ -197,6 +198,15 @@ export function Categories() {
               <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
                 {search ? `No category matching "${search}" in ${dir === 'in' ? 'Money In' : 'Money Out'}` : 'No categories in this section yet'}
               </p>
+              {!search && (
+                <button
+                  type="button"
+                  onClick={() => setEdit('new')}
+                  className="apple-press mt-3 rounded-lg bg-[#007AFF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0066D6]"
+                >
+                  + {t('cat.new')}
+                </button>
+              )}
               {search && (() => {
                 const otherDir = dir === 'in' ? 'out' : 'in'
                 const otherMatches = categories.filter(
