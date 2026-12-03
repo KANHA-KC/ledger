@@ -7,7 +7,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Cloud, CloudOff, KeyRound, RefreshCw } from 'lucide-react'
 import type { Business } from '../db/types'
 import { setSetting } from '../db/db'
-import { changePassword, getCurrentCloudUser, signOut } from '../lib/auth'
+import { changePassword, getCurrentCloudUser } from '../lib/auth'
+import { LogOutDialog } from './LogOutDialog'
 import { claimInvitesCloud, isCloudEnabled, myBusinessesCloud, type CloudBusinessRow } from '../lib/supabase'
 import { fullSync, getSyncState, isSyncableBusiness, restoreFromCloud, type SyncState } from '../lib/sync'
 import { CloudLogin } from './CloudLogin'
@@ -29,6 +30,7 @@ export function CloudSyncCard({ business }: { business: Business }) {
   const [loginOpen, setLoginOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
+  const [logOutOpen, setLogOutOpen] = useState(false)
   const [newPw, setNewPw] = useState('')
   const [pwErr, setPwErr] = useState('')
   const toast = useToast()
@@ -106,7 +108,7 @@ export function CloudSyncCard({ business }: { business: Business }) {
               <Btn tone="ghost" onClick={() => { setNewPw(''); setPwErr(''); setPwOpen(true) }}>
                 <span className="inline-flex items-center gap-1.5"><KeyRound className="h-4 w-4" /> Password</span>
               </Btn>
-              <Btn tone="ghost" onClick={async () => { await signOut(); await refresh() }}>Sign out</Btn>
+              <Btn tone="ghost" onClick={() => setLogOutOpen(true)}>Log out</Btn>
             </>
           ) : (
             <Btn tone="blue" className="w-full" onClick={() => setLoginOpen(true)}>Sign in to sync</Btn>
@@ -155,6 +157,7 @@ export function CloudSyncCard({ business }: { business: Business }) {
           }}
         />
       </Sheet>
+      {logOutOpen && <LogOutDialog onClose={() => setLogOutOpen(false)} />}
     </>
   )
 }

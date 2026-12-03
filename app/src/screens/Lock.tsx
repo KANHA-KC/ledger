@@ -2,10 +2,14 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Lock as LockIcon, ShieldAlert, Zap } from 'lucide-react'
+import { Lock as LockIcon, LogOut, ShieldAlert, Zap } from 'lucide-react'
 import { checkPin, setPin, verifyOtp, sendOtp, getCurrentCloudUser, DEMO_PIN, DEMO_OTP, type LoginMethod } from '../lib/auth'
 import { Btn, inputCls } from '../components/ui'
 import { PinPad } from './PinPad'
+import { LogOutDialog } from '../components/LogOutDialog'
+
+/** The one-click unlock is for local development only; it is never shown on the live site. */
+const SHOW_DEMO_UNLOCK = process.env.NODE_ENV !== 'production'
 
 export function Lock({
   onUnlock,
@@ -22,6 +26,7 @@ export function Lock({
   const [otp, setOtp] = useState('')
   // Forgot-PIN re-verifies with the same method the user signed in with (email or phone).
   const [contact, setContact] = useState<{ value: string; method: LoginMethod }>({ value: phone, method: 'phone' })
+  const [leaving, setLeaving] = useState(false)
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-y-auto bg-[#F2F2F7]/95 p-6 backdrop-blur-2xl dark:bg-black/95">
@@ -55,6 +60,7 @@ export function Lock({
             }}
           />
           <div className="mt-6 flex flex-col items-center gap-3">
+            {SHOW_DEMO_UNLOCK && (
             <button
               type="button"
               onClick={async () => {
@@ -66,6 +72,7 @@ export function Lock({
               <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
               <span>{t('lock.demoUnlock') || 'One-Click Demo Unlock (PIN: 1234)'}</span>
             </button>
+            )}
 
             <button
               className="apple-press text-xs font-semibold text-[#007AFF] dark:text-[#0A84FF] hover:underline"
@@ -84,7 +91,18 @@ export function Lock({
             >
               {t('lock.forgot') || 'Forgot Passcode?'}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setLeaving(true)}
+              className="apple-press mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#6E6E73] hover:text-[#FF3B30] dark:text-[#A1A1A6]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Not you? Log out
+            </button>
           </div>
+
+          {leaving && <LogOutDialog onClose={() => setLeaving(false)} />}
         </>
       )}
 

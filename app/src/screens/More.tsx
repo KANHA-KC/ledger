@@ -25,8 +25,10 @@ import {
   BookOpen,
   BarChart3,
   Tags,
+  LogOut,
 } from 'lucide-react'
 import { ProfileOrgSheet } from '../components/ProfileOrgSheet'
+import { LogOutDialog } from '../components/LogOutDialog'
 import { CloudSyncCard } from '../components/CloudSyncCard'
 import { AdminLink } from '../components/AdminLink'
 import { db, getSetting, setSetting } from '../db/db'
@@ -67,6 +69,7 @@ export function More({
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [backupOpen, setBackupOpen] = useState(false)
   const [profileSheetOpen, setProfileSheetOpen] = useState(false)
+  const [logOutOpen, setLogOutOpen] = useState(false)
   const [currentUserName, setCurrentUserName] = useState('Dilip Chandravanshi')
   const [currentUserRole, setCurrentUserRole] = useState<'admin' | 'editor' | 'viewer'>('admin')
   const trialDays = Math.max(0, daysBetween(todayISO(), business.trialEndsAt))
@@ -150,7 +153,8 @@ export function More({
             </div>
           </div>
 
-          {/* Action button to open Profile & Organization Settings */}
+          {/* Profile & Organization Settings, and Log out */}
+          <div className="flex shrink-0 gap-2">
           <button
             type="button"
             onClick={() => setProfileSheetOpen(true)}
@@ -159,6 +163,15 @@ export function More({
             <Users className="h-4 w-4 text-[#007AFF]" />
             <span>Profile & Org Roles</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setLogOutOpen(true)}
+            className="apple-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#FF3B30]/25 bg-white px-3.5 py-2 text-xs font-bold text-[#FF3B30] shadow-sm hover:bg-[#FF3B30]/5 dark:bg-[#2C2C2E] dark:text-[#FF453A] shrink-0"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Log out</span>
+          </button>
+          </div>
         </div>
       </div>
 
@@ -497,6 +510,7 @@ export function More({
         onClose={() => setProfileSheetOpen(false)}
         business={business}
       />
+      {logOutOpen && <LogOutDialog onClose={() => setLogOutOpen(false)} />}
     </div>
   )
 }
