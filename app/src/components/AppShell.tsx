@@ -10,8 +10,7 @@ import { setNumerals } from '../lib/format'
 import { markDirty, startSyncLoop } from '../lib/sync'
 import { renameLegacyDefaults } from '../db/seed'
 import { checkAndRunScheduledBackup } from '../lib/backup'
-import { ensureDemoCategories, DEMO_BUSINESS_ID, DEMO_BUSINESS_NAME } from '../lib/demo'
-import { removeAllDummyData, removeAllUdhaarTransactions, cleanPartyNames } from '../lib/dummyData'
+import { removeLeftoverDemoShop } from '../lib/removeDemo'
 import { DataProvider, ToastProvider } from '../store'
 import { Layout } from './Layout'
 import { Onboarding } from '../screens/Onboarding'
@@ -54,23 +53,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       await loadPersonalDict()
       setNumerals(await getSetting('numerals', 'latn'))
       setHc(await getSetting('highContrast', false))
+      await removeLeftoverDemoShop().catch(() => {})
       const id = await getSetting<string>('activeBusiness', '')
-      let b = id ? await db.businesses.get(id) : undefined
-      if (b) {
-        if (b.id === DEMO_BUSINESS_ID) {
-          if (b.name.includes('Sharma Enterprises')) {
-            await db.businesses.update(b.id, { name: DEMO_BUSINESS_NAME })
-            b = { ...b, name: DEMO_BUSINESS_NAME }
-          }
-          if (typeof window !== 'undefined') {
-            const currentOwner = localStorage.getItem('hisaab_user_name')
-            if (!currentOwner || currentOwner === 'Ramesh Sharma') {
-              localStorage.setItem('hisaab_user_name', 'Dilip Chandravanshi')
-            }
-          }
-          await ensureDemoCategories(b.id)
-        }
-      }
+      const b = id ? await db.businesses.get(id) : undefined
       if (b) {
         const renamed = await renameLegacyDefaults(b.id).catch(() => [] as string[])
         for (const cid of renamed) markDirty('categories', b.id, cid)

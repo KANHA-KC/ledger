@@ -10,7 +10,7 @@ import { setSetting } from '../db/db'
 import { changePassword, getCurrentCloudUser } from '../lib/auth'
 import { LogOutDialog } from './LogOutDialog'
 import { claimInvitesCloud, isCloudEnabled, myBusinessesCloud, type CloudBusinessRow } from '../lib/supabase'
-import { fullSync, getSyncState, isSyncableBusiness, restoreFromCloud, type SyncState } from '../lib/sync'
+import { fullSync, getSyncState, restoreFromCloud, type SyncState } from '../lib/sync'
 import { CloudLogin } from './CloudLogin'
 import { Btn, Sheet, inputCls } from './ui'
 import { useToast } from '../store'
@@ -72,18 +72,6 @@ export function CloudSyncCard({ business }: { business: Business }) {
         text="Supabase keys are not set in this build, so data stays on this device only." />
     )
   }
-  if (!isSyncableBusiness(business.id)) {
-    return (
-      <Card icon={<CloudOff className="h-5 w-5" />} tone="grey" title="Demo shop — not synced"
-        text="The demo shop lives only on this device and is never uploaded. To save real entries and see them on every device, sign in and use your own shop.">
-        <Btn tone="blue" className="mt-3 w-full" onClick={async () => {
-          await setSetting('activeBusiness', '') // the demo stays on this device; open sign-in / shop setup
-          location.href = '/'
-        }}>Sign in &amp; open my real shop</Btn>
-      </Card>
-    )
-  }
-
   const signedIn = !!account
   const error = state?.lastError
   return (

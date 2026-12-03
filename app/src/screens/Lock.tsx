@@ -2,14 +2,12 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Lock as LockIcon, LogOut, ShieldAlert, Zap } from 'lucide-react'
-import { checkPin, setPin, verifyOtp, sendOtp, getCurrentCloudUser, DEMO_PIN, DEMO_OTP, type LoginMethod } from '../lib/auth'
+import { Lock as LockIcon, LogOut } from 'lucide-react'
+import { checkPin, setPin, verifyOtp, sendOtp, getCurrentCloudUser, type LoginMethod } from '../lib/auth'
 import { Btn, inputCls } from '../components/ui'
 import { PinPad } from './PinPad'
 import { LogOutDialog } from '../components/LogOutDialog'
 
-/** The one-click unlock is for local development only; it is never shown on the live site. */
-const SHOW_DEMO_UNLOCK = process.env.NODE_ENV !== 'production'
 
 export function Lock({
   onUnlock,
@@ -60,19 +58,6 @@ export function Lock({
             }}
           />
           <div className="mt-6 flex flex-col items-center gap-3">
-            {SHOW_DEMO_UNLOCK && (
-            <button
-              type="button"
-              onClick={async () => {
-                await setPin(DEMO_PIN)
-                onUnlock()
-              }}
-              className="apple-press flex items-center gap-2 rounded-2xl border border-black/[0.08] bg-white/90 px-4 py-2.5 text-xs font-bold text-neutral-800 shadow-sm backdrop-blur-md transition-all hover:bg-white dark:border-white/[0.12] dark:bg-[#2C2C2E] dark:text-white dark:hover:bg-[#3A3A3C]"
-            >
-              <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-              <span>{t('lock.demoUnlock') || 'One-Click Demo Unlock (PIN: 1234)'}</span>
-            </button>
-            )}
 
             <button
               className="apple-press text-xs font-semibold text-[#007AFF] dark:text-[#0A84FF] hover:underline"
@@ -140,14 +125,6 @@ export function Lock({
             aria-label={t('onb.otpTitle')}
           />
 
-          <button
-            type="button"
-            onClick={() => setOtp(DEMO_OTP)}
-            className="apple-press mt-3 flex w-full items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-left text-xs font-medium text-amber-800 transition-colors hover:bg-amber-500/15 dark:text-amber-400 dark:hover:bg-amber-500/20"
-          >
-            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
-            <span>{t('onb.demoOtp') || 'Demo mode: click to auto-fill 123456'}</span>
-          </button>
 
           {err && (
             <p className="mt-2 text-center text-xs font-semibold text-[#FF3B30]">{err}</p>

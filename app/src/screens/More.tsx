@@ -16,7 +16,6 @@ import {
   Shield,
   Smartphone,
   Check,
-  Sparkles,
   Cloud,
   Database,
   Users,
@@ -35,7 +34,6 @@ import { db, getSetting, setSetting } from '../db/db'
 import { useData, useToast } from '../store'
 import { setLanguage } from '../i18n'
 import { checkPin, setPin } from '../lib/auth'
-import { loginWithDemoAccount } from '../lib/demo'
 import { exportAll } from '../lib/export'
 import { exportLocalDeviceBackup } from '../lib/backup'
 import { BackupSheet } from '../components/BackupSheet'
@@ -371,20 +369,6 @@ export function More({
               } catch (e: any) {
                 toast({ text: 'Backup failed', tone: 'info' })
               }
-            }}
-          />
-          <AppleListItem
-            icon={<Sparkles className="h-4 w-4" />}
-            iconBg="bg-[#007AFF]"
-            title={t('more.demoReset') || 'Load Demo Test Account'}
-            subtitle={t('more.demoResetDesc') || 'Re-populate sample transactions and parties for testing'}
-            chevron
-            onClick={async () => {
-              await loginWithDemoAccount(true)
-              toast({ text: 'Demo account reloaded with fresh test data!', tone: 'ok' })
-              setTimeout(() => {
-                location.href = '/'
-              }, 400)
             }}
           />
           <a

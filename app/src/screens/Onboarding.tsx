@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowRight, Check, ShieldAlert, Sparkles, Zap } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { AppIcon } from '../components/AppIcon'
 import { setLanguage } from '../i18n'
 import { BUSINESS_TYPES, createBusiness } from '../db/seed'
@@ -12,7 +12,6 @@ import { hasCloudSession, setPin, verifyOtp, sendOtp } from '../lib/auth'
 import { isCloudEnabled, claimInvitesCloud, myBusinessesCloud, type CloudBusinessRow } from '../lib/supabase'
 import { ensureCloudOrg, fullSync, restoreFromCloud } from '../lib/sync'
 import { CloudLogin } from '../components/CloudLogin'
-import { loginWithDemoAccount } from '../lib/demo'
 import { clickFeedback } from '../lib/speak'
 import { Btn, Field, inputCls } from '../components/ui'
 import { TranslitInput } from '../components/TranslitInput'
@@ -32,7 +31,6 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
   const [type, setType] = useState<BusinessType | null>(null)
   const [name, setName] = useState('')
   const [opening, setOpening] = useState('')
-  const [demoLoading, setDemoLoading] = useState(false)
   // Signing in on a new device: the account may already have a shop on the server.
   const [restored, setRestored] = useState<Business | null>(null)
   const [shops, setShops] = useState<CloudBusinessRow[]>([])
@@ -73,25 +71,11 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
     }
   }
 
-  // Already signed in (e.g. coming from the demo shop's "open my real shop"): skip the login form.
+  // Already signed in (e.g. after a page reload mid-setup): skip the login form.
   useEffect(() => {
     if (step !== 'phone' || !isCloudEnabled()) return
     hasCloudSession().then((yes) => { if (yes) afterSignIn({ phone: '', email: '' }) })
   }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleDemoLogin = async () => {
-    try {
-      setDemoLoading(true)
-      clickFeedback()
-      const b = await loginWithDemoAccount()
-      onDone(b)
-    } catch (e) {
-      console.error(e)
-      setErr('Demo login error')
-    } finally {
-      setDemoLoading(false)
-    }
-  }
 
   const finish = async (openingRupees: string) => {
     const bizName = name.trim() || t(`onb.type.${type ?? 'other'}`) || 'Hisaab Store'
@@ -195,39 +179,6 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
           ))}
         </div>
 
-        <div className="mt-6 border-t border-black/[0.06] pt-5 dark:border-white/[0.08]">
-          <button
-            type="button"
-            disabled={demoLoading}
-            onClick={handleDemoLogin}
-            className="apple-press group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-[#007AFF]/25 bg-gradient-to-r from-[#007AFF]/10 via-[#34C759]/10 to-[#007AFF]/10 p-4 text-left transition-all hover:border-[#007AFF] hover:shadow-md dark:border-[#007AFF]/35 dark:from-[#007AFF]/15 dark:to-[#34C759]/15"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#007AFF] text-lg font-bold text-white shadow-sm">
-                <Zap className="h-5 w-5 fill-white text-white" />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5 text-sm font-bold text-neutral-900 dark:text-white">
-                  <span>{t('onb.demoLogin') || 'One-Click Demo Login'}</span>
-                  <span className="rounded-full bg-[#007AFF]/15 px-2 py-0.5 text-[10px] font-bold text-[#007AFF] dark:bg-[#007AFF]/25 dark:text-[#0A84FF]">
-                    TEST
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-neutral-500">
-                  {t('onb.demoLoginDesc') || 'Instant test with preloaded Kirana store & full transaction ledger'}
-                </p>
-              </div>
-            </div>
-            {demoLoading ? (
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#007AFF] border-t-transparent" />
-            ) : (
-              <ArrowRight className="h-4 w-4 text-[#007AFF] transition-transform group-hover:translate-x-0.5" />
-            )}
-          </button>
-          <div className="mt-2 text-center text-[11px] text-neutral-400">
-            Passcode: <strong className="font-mono text-neutral-600 dark:text-neutral-300">1234</strong>
-          </div>
-        </div>
       </>
     )
   }
@@ -319,23 +270,6 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
           {t('onb.sendOtp') || 'Send OTP'}
         </Btn>
 
-        <div className="mt-4 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
-          <button
-            type="button"
-            disabled={demoLoading}
-            onClick={handleDemoLogin}
-            className="apple-press flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-100 py-3 text-xs font-bold text-neutral-800 transition-all hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-          >
-            {demoLoading ? (
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-600 border-t-transparent" />
-            ) : (
-              <span className="flex items-center gap-1.5">
-                <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                <span>{t('onb.demoLogin') || 'One-Click Demo Login for Test'}</span>
-              </span>
-            )}
-          </button>
-        </div>
       </form>,
       'lang'
     )
@@ -374,14 +308,6 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
           aria-label={t('onb.otpTitle')}
         />
 
-        <button
-          type="button"
-          onClick={() => setOtp('123456')}
-          className="apple-press mt-3 flex w-full items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-left text-xs font-medium text-amber-800 transition-colors hover:bg-amber-500/15 dark:text-amber-400 dark:hover:bg-amber-500/20"
-        >
-          <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>{t('onb.demoOtp') || 'Demo mode: click to auto-fill 123456'}</span>
-        </button>
 
         {err && (
           <p className="mt-2 text-center text-xs font-semibold text-[#FF3B30]">{err}</p>

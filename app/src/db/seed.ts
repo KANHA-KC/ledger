@@ -117,8 +117,6 @@ export async function createBusiness(opts: {
   ownerPhone: string
   language: Lang
   openingCash: number
-  /** true: add the ready-made categories (Sales, Rent, …). Used by the demo shop. Real shops start empty. */
-  starterCategories?: boolean
 }): Promise<Business> {
   const id = opts.id || uuid()
   const now = new Date().toISOString()
@@ -147,7 +145,7 @@ export async function createBusiness(opts: {
   // Real shops get only the categories the app needs behind the scenes (udhaar, owner's cash);
   // the owner adds their own visible categories.
   const allDefs = [...BY_TYPE[opts.type], ...COMMON_IN, ...COMMON_OUT]
-  const defs = opts.starterCategories ? allDefs : allDefs.filter(isBuiltInDef)
+  const defs = allDefs.filter(isBuiltInDef)
   const categories: Category[] = defs.map((d, i) => ({
     id: uuid(), businessId: id, parentId: null, direction: d.dir, key: d.key,
     name_en: d.en, name_hi: d.hi, icon: d.icon, color: PALETTE[i % PALETTE.length],
@@ -166,16 +164,6 @@ function isBuiltInDef(d: Def): boolean {
   return !!d.special || d.key === 'malik'
 }
 
-const DEMO_EXTRA_DEFS: Def[] = [
-  { key: 'labor', dir: 'out', en: 'Labor', hi: 'लघोर', icon: '🧱', kw: ['labor'] },
-  { key: 'equip', dir: 'out', en: 'Equip', hi: 'एकुइप', icon: '🔧', kw: ['equip'] },
-  { key: 'running_cost', dir: 'out', en: 'Running cost', hi: 'रूनिङ कोस्त', icon: '⛽', kw: ['running'] },
-  { key: 'other_expense', dir: 'out', en: 'Other Expense', hi: 'ओथेर एक्स्पेंसे', icon: '🧾', kw: ['other'] },
-  { key: 'sugarcane_bought', dir: 'out', en: 'Dhan / Paddy Bought', hi: 'धान खरीद', icon: '🌾', kw: ['dhan', 'paddy'] },
-  { key: 'tins', dir: 'out', en: 'Tins', hi: 'टिंस', icon: '📦', kw: ['tins'] },
-  { key: 'sugarcane_sales', dir: 'in', en: 'Dhan / Paddy Sales', hi: 'धान बिक्री', icon: '🌾', kw: ['dhan', 'paddy', 'धान बिक्री'] },
-]
-
 /**
  * Automatically recovers missing default categories or orphaned categories into the Recycle Bin,
  * so previously hard-deleted categories can still be found and restored.
@@ -185,10 +173,9 @@ export async function syncOrphanedCategoriesToBin(businessId: string, businessTy
   const existingKeys = new Set(existing.map((c) => c.key).filter(Boolean))
   const existingIds = new Set(existing.map((c) => c.id))
 
-  // Only the demo shop is expected to have the ready-made categories; real shops start without them,
-  // so they are not put in the Bin as if they had been deleted.
+  // Shops start without the ready-made categories, so they are not put in the Bin as if deleted.
   const baseDefs = [...(BY_TYPE[businessType] ?? []), ...COMMON_IN, ...COMMON_OUT]
-  const defs = businessId === 'demo-sharma-kirana' ? [...baseDefs, ...DEMO_EXTRA_DEFS] : baseDefs.filter(isBuiltInDef)
+  const defs = baseDefs.filter(isBuiltInDef)
   const missingDefs = defs.filter((d) => !existingKeys.has(d.key))
 
   const now = new Date().toISOString()
