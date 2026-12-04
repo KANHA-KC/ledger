@@ -164,12 +164,42 @@ export async function learn(roman: string, hi: string) {
   personal.set(roman, list)
 }
 
+// ---- Live Google Input Tools (the same engine as the Google Indic keyboard) ----
+// Results are cached per word; offline or on error we fall back to the built-in rules below.
+const googleCache = new Map<string, string[]>()
+const googlePending = new Map<string, Promise<string[]>>()
+
+export const googleCached = (word: string) => googleCache.get(word.toLowerCase())
+
+export function fetchGoogle(word: string): Promise<string[]> {
+  const key = word.toLowerCase()
+  if (!key || !/^[a-z]+$/.test(key)) return Promise.resolve([])
+  const hit = googleCache.get(key)
+  if (hit) return Promise.resolve(hit)
+  const pending = googlePending.get(key)
+  if (pending) return pending
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve([])
+  const url = `https://inputtools.google.com/request?text=${encodeURIComponent(key)}&itc=hi-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=registerbook`
+  const p = fetch(url)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const list: string[] = j?.[0] === 'SUCCESS' && Array.isArray(j[1]?.[0]?.[1]) ? j[1][0][1] : []
+      if (list.length) googleCache.set(key, list)
+      return list
+    })
+    .catch(() => [] as string[])
+    .finally(() => googlePending.delete(key))
+  googlePending.set(key, p)
+  return p
+}
+
 export function suggest(word: string, max = 5): string[] {
   if (!word) return []
   const lower = word.toLowerCase()
   const out: string[] = []
   const add = (s: string) => { if (s && !out.includes(s)) out.push(s) }
   ;(personal.get(lower) ?? []).sort((a, b) => b.count - a.count).forEach((x) => add(x.hi))
+  ;(googleCache.get(lower) ?? []).forEach(add)
   if (BUILTIN[lower]) add(BUILTIN[lower])
   // keep user-typed capitals (T, D, N, R) as retroflex hints; otherwise lowercase
   const w = /[TDNR]/.test(word) && word !== word.toUpperCase() ? word : lower

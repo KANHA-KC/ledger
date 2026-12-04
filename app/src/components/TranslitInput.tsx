@@ -1,12 +1,13 @@
 'use client'
 
-// Text field with built-in Hinglish → Devanagari typing (Google Indic style), no keyboard install needed.
+// Text field with Hinglish → Devanagari typing, no keyboard install needed. Suggestions come live from
+// Google Input Tools (the Google Indic keyboard engine), with built-in rules as the offline fallback.
 // Type "bijli bill" in अ mode → suggestions appear; space accepts the top one, tap picks another,
 // backspace right after a conversion reverts it to Roman.
 
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { learn, suggest } from '../lib/translit'
+import { fetchGoogle, googleCached, learn, suggest } from '../lib/translit'
 import { cx, inputCls } from './ui'
 
 const modeKey = 'translitMode'
@@ -31,6 +32,8 @@ export function TranslitInput({
   inputRef,
   onEnter,
   ariaLabel,
+  inputClassName,
+  compact,
 }: {
   value: string
   onChange: (v: string) => void
@@ -40,6 +43,10 @@ export function TranslitInput({
   inputRef?: React.RefObject<HTMLInputElement | null>
   onEnter?: () => void
   ariaLabel?: string
+  /** Replaces the default input styling (e.g. a search box with an icon). */
+  inputClassName?: string
+  /** Smaller अ/A toggle to sit next to a short input. */
+  compact?: boolean
 }) {
   const { i18n } = useTranslation()
   const [mode, setMode] = useState<'hi' | 'en'>('en')
@@ -53,6 +60,20 @@ export function TranslitInput({
 
   const word = mode === 'hi' ? (value.match(/[A-Za-z]+$/)?.[0] ?? '') : ''
   const sugg = word ? suggest(word) : []
+
+  // Ask Google for the word being typed; re-render when the answer lands (cached after the first time).
+  const [, setGoogleTick] = useState(0)
+  useEffect(() => {
+    if (!word || googleCached(word)) return
+    let alive = true
+    const id = setTimeout(() => {
+      fetchGoogle(word).then((r) => alive && r.length && setGoogleTick((n) => n + 1))
+    }, 120)
+    return () => {
+      alive = false
+      clearTimeout(id)
+    }
+  }, [word])
 
   useEffect(() => {
     try {
@@ -155,7 +176,7 @@ export function TranslitInput({
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          className={inputCls}
+          className={inputClassName ?? inputCls}
           lang={mode}
         />
         <button
@@ -163,7 +184,8 @@ export function TranslitInput({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setMode(mode === 'hi' ? 'en' : 'hi')}
           className={cx(
-            'apple-press flex h-[46px] w-12 shrink-0 items-center justify-center rounded-xl text-base font-bold transition-all',
+            'apple-press flex shrink-0 items-center justify-center rounded-xl font-bold transition-all',
+            compact ? 'h-9 w-9 text-sm' : 'h-[46px] w-12 text-base',
             mode === 'hi'
               ? 'bg-[#007AFF] text-white shadow-sm'
               : 'border border-black/[0.08] bg-white text-neutral-600 hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-neutral-300'

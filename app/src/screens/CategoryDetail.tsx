@@ -13,6 +13,8 @@ import { CatIcon, Empty, cx, inputCls } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import type { Txn } from '../db/types'
 import { fieldsFor, isAttachment } from '../components/CustomFields'
+import { TranslitInput } from '../components/TranslitInput'
+import { matches } from '../lib/translit'
 
 type SortKey = 'date' | 'amount'
 
@@ -36,13 +38,13 @@ export function CategoryDetail() {
   const rows = useMemo(() => {
     const ids = new Set([id, ...kids.map((k) => k.id)])
     const r = periodRange(period)
-    const needle = q.trim().toLowerCase()
+    const needle = q.trim()
     const list = live.filter((t) => {
       if (!t.categoryId || !ids.has(t.categoryId)) return false
       if (t.date < r.from || t.date > r.to) return false
       if (!needle) return true
       const p = t.partyId ? maps.parties.get(t.partyId) : undefined
-      return [t.note, p?.name, p?.nameAlt, String(t.amount / 100), ...Object.values(t.extra ?? {})].some((s) => s && s.toLowerCase().includes(needle))
+      return [t.note, p?.name, p?.nameAlt, String(t.amount / 100), ...Object.values(t.extra ?? {})].some((s) => !!s && matches(s, needle))
     })
     const dir = sort.desc ? -1 : 1
     return list.sort((a, b) =>
@@ -151,12 +153,13 @@ export function CategoryDetail() {
         />
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-          <input
-            className={cx(inputCls, 'h-9 pl-9 text-sm')}
+          <TranslitInput
+            compact
+            inputClassName={cx(inputCls, 'h-9 pl-9 text-sm')}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
             placeholder={hi ? 'पार्टी, विवरण या रकम खोजें' : 'Search party, note or amount'}
-            aria-label={hi ? 'खोजें' : 'Search'}
+            ariaLabel={hi ? 'खोजें' : 'Search'}
           />
         </div>
         <button

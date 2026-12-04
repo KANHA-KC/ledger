@@ -34,6 +34,8 @@ import { addDaysISO, daysBetween, formatDate, money, todayISO } from '../lib/for
 import { download, printHTML, toCSV } from '../lib/export'
 import { CatIcon, Empty, Money, Confirm, Btn } from '../components/ui'
 import type { Category, Txn } from '../db/types'
+import { TranslitInput } from '../components/TranslitInput'
+import { matches } from '../lib/translit'
 
 type SortField = 'name' | 'kind' | 'category' | 'direction' | 'amount' | 'deletedAt' | 'daysLeft'
 type SortOrder = 'asc' | 'desc'
@@ -197,11 +199,11 @@ export function Bin() {
 
       // Search query
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim()
-        const inName = item.name.toLowerCase().includes(q)
-        const inNameAlt = item.nameAlt ? item.nameAlt.toLowerCase().includes(q) : false
-        const inCat = item.categoryName ? item.categoryName.toLowerCase().includes(q) : false
-        const inNote = item.note ? item.note.toLowerCase().includes(q) : false
+        const q = searchQuery.trim()
+        const inName = matches(item.name, q)
+        const inNameAlt = item.nameAlt ? matches(item.nameAlt, q) : false
+        const inCat = item.categoryName ? matches(item.categoryName, q) : false
+        const inNote = item.note ? matches(item.note, q) : false
         const inAmount =
           item.amount !== undefined ? (item.amount / 100).toString().includes(q) : false
         if (!inName && !inNameAlt && !inCat && !inNote && !inAmount) return false
@@ -591,20 +593,21 @@ export function Bin() {
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-              <input
-                type="text"
+              <TranslitInput
+                compact
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={setSearchQuery}
                 placeholder={
                   t('bin.searchPh') || 'Search deleted items, notes, or amounts…'
                 }
-                className="w-full rounded-2xl border border-black/[0.08] bg-white py-2.5 pl-10 pr-9 text-sm text-neutral-900 shadow-sm outline-none transition-all placeholder:text-neutral-400 focus:border-[#007AFF] focus:ring-2 focus:ring-[#007AFF]/20 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-white"
+                inputClassName="h-9 w-full rounded-2xl border border-black/[0.08] bg-white pl-10 pr-9 text-sm text-neutral-900 shadow-sm outline-none transition-all placeholder:text-neutral-400 focus:border-[#007AFF] focus:ring-2 focus:ring-[#007AFF]/20 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-white"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-white"
+                  aria-label="Clear search"
+                  className="absolute right-14 top-1/2 -translate-y-1/2 rounded-full p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

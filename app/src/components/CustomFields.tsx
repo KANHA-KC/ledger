@@ -8,6 +8,7 @@ import { db, uuid } from '../db/db'
 import type { Category, CustomField, FieldType } from '../db/types'
 import { compressImage } from '../lib/photo'
 import { cx } from './ui'
+import { TranslitInput } from './TranslitInput'
 
 /** Bordered input used by the entry form (matches the form layout: label on top, white box). */
 export const formBoxCls =
@@ -167,6 +168,9 @@ export function FieldInput({
         ))}
       </select>
     )
+  }
+  if (field.type === 'text') {
+    return <TranslitInput inputClassName={formBoxCls} value={value} onChange={onChange} placeholder={field.placeholder || ''} ariaLabel={field.label} />
   }
   return (
     <input
