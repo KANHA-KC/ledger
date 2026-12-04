@@ -9,6 +9,7 @@ import { ChevronLeft, Globe, Menu, WifiOff, X } from 'lucide-react'
 import { CategoryNav } from '../CategoryNav'
 import { setLanguage } from '../../i18n'
 import { useData } from '../../store'
+import { Logo } from '../Brand'
 
 interface AppleHeaderProps {
   title?: string
@@ -50,12 +51,12 @@ export function AppleHeader({
       }
     }
     syncUser()
-    window.addEventListener('hisaab_user_updated', syncUser)
+    window.addEventListener('registerbook_user_updated', syncUser)
 
     return () => {
       window.removeEventListener('online', on)
       window.removeEventListener('offline', off)
-      window.removeEventListener('hisaab_user_updated', syncUser)
+      window.removeEventListener('registerbook_user_updated', syncUser)
     }
   }, [])
 
@@ -73,7 +74,7 @@ export function AppleHeader({
     }
   }
 
-  const businessName = business?.name || 'Hisaab'
+  const businessName = business?.name || 'RegisterBook'
   const displayTitle = title || businessName
   const avatarInitial = businessName.trim() ? businessName.trim().charAt(0).toUpperCase() : 'H'
 
@@ -102,11 +103,9 @@ export function AppleHeader({
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#007AFF] text-sm font-bold text-white shadow-sm">
-                ₹
-              </div>
+              <Logo size={32} />
               <span className="text-base font-bold tracking-tight text-neutral-900 dark:text-white">
-                Hisaab
+                Register<span className="text-[#007AFF]">Book</span>
               </span>
             </div>
           )}

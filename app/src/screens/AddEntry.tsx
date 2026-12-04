@@ -24,6 +24,7 @@ import { AttachBox, FieldInput, fieldsFor, formBoxCls, formLabelCls, isAttachmen
 import { money, todayISO, addDaysISO, goBack } from '../lib/format'
 import { listen, parseVoice, speechSupported } from '../lib/voice'
 import { feedback, clickFeedback } from '../lib/speak'
+import { isSystemCategory } from '../components/CategoryNav'
 
 export function AddEntry() {
   const { t } = useTranslation()
@@ -76,7 +77,9 @@ export function AddEntry() {
   }, [txns])
 
   const cats = categories
-    .filter((c) => c.direction === dir && (!c.hidden || c.id === catId))
+    // Same list as the side menu: no hidden ones, no built-in udhaar / owner's-cash categories
+    // (those are still allowed when an entry already uses one, e.g. opened from the Udhaar screen).
+    .filter((c) => c.direction === dir && ((!c.hidden && !isSystemCategory(c)) || c.id === catId))
     .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.sort - b.sort)
   const cat = catId ? maps.cats.get(catId) : undefined
   const paise = Math.round(Number(amount || 0) * 100)

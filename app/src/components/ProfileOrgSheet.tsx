@@ -170,7 +170,7 @@ export function ProfileOrgSheet({
       setMembers(updatedMembers)
 
       // Broadcast update event so headers & screens refresh instantly
-      window.dispatchEvent(new Event('hisaab_user_updated'))
+      window.dispatchEvent(new Event('registerbook_user_updated'))
 
       toast({ text: t('profile.saved') || 'Profile & Organization updated successfully', tone: 'ok' })
       onSaved?.()
@@ -241,7 +241,7 @@ export function ProfileOrgSheet({
     if (member?.isCurrentUser || member?.name === userName) {
       setUserRole(role)
       localStorage.setItem('hisaab_user_role', role)
-      window.dispatchEvent(new Event('hisaab_user_updated'))
+      window.dispatchEvent(new Event('registerbook_user_updated'))
     }
 
     toast({ text: 'Member role updated', tone: 'info' })
@@ -281,7 +281,7 @@ export function ProfileOrgSheet({
     setMembers(updated)
     setSetting(ORG_MEMBERS_KEY, updated)
 
-    window.dispatchEvent(new Event('hisaab_user_updated'))
+    window.dispatchEvent(new Event('registerbook_user_updated'))
     toast({
       text: `Switched active user to ${m.name} (${getRoleLabel(m.role)})`,
       tone: 'ok',

@@ -17,6 +17,7 @@ import { Layout } from './Layout'
 import { Onboarding } from '../screens/Onboarding'
 import { Lock } from '../screens/Lock'
 import '../i18n'
+import { BrandLoader } from './Brand'
 
 const RELOCK_AFTER_MS = 2 * 60 * 1000
 
@@ -80,10 +81,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     document.addEventListener('visibilitychange', h)
     const lockNow = () => hasPin().then((yes) => yes && setLocked(true))
-    window.addEventListener('hisaab_lock', lockNow)
+    window.addEventListener('registerbook_lock', lockNow)
     return () => {
       document.removeEventListener('visibilitychange', h)
-      window.removeEventListener('hisaab_lock', lockNow)
+      window.removeEventListener('registerbook_lock', lockNow)
     }
   }, [])
 
@@ -95,14 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (business === undefined) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#F2F2F7] dark:bg-black">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF] text-2xl font-bold text-white shadow-md">
-            ₹
-          </div>
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#007AFF] border-t-transparent" />
-        </div>
-      </div>
+      <BrandLoader />
     )
   }
 

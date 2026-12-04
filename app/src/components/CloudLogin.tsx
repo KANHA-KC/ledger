@@ -1,6 +1,6 @@
 'use client'
 
-// Real sign-in against Supabase. Hisaab is invite-only: an admin (or shop owner) creates the login
+// Real sign-in against Supabase. RegisterBook is invite-only: an admin (or shop owner) creates the login
 // with a starting password, so email + password is the default. Email code and mobile OTP are
 // offered too when switched on in Supabase (mobile needs an SMS provider).
 
@@ -135,7 +135,7 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
           )}
           <p className="mt-2 text-xs text-neutral-500">
             Use the same {method === 'phone' ? 'number' : 'email'} on every device to see the same data.
-            {method === 'password' && ' No account? Hisaab is invite-only: ask your admin or shop owner.'}
+            {method === 'password' && ' No account? RegisterBook is invite-only: ask your admin or shop owner.'}
           </p>
         </>
       ) : (

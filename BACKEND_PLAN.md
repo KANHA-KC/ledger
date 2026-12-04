@@ -1,4 +1,4 @@
-# Hisaab: Backend & Launch Plan (multi-org, multi-user, subscriptions)
+# RegisterBook: Backend & Launch Plan (multi-org, multi-user, subscriptions)
 
 *Prepared 16 Nov 2026 for the codebase on `main` (Next.js 16 + Dexie, repo `KANHA-KC/ledger`).*
 *Prices are third-party estimates from Nov 2026. Re-check every vendor's pricing page before committing.*
@@ -7,7 +7,7 @@
 
 ## 0. TL;DR
 
-**Today, Hisaab has no backend.** Every byte lives in the browser's IndexedDB on one device. Login (OTP), PIN, the team list, the plan and sync are local stand-ins. If a user clears the browser or loses the phone, their data is gone unless they made a Google Drive backup.
+**Today, RegisterBook has no backend.** Every byte lives in the browser's IndexedDB on one device. Login (OTP), PIN, the team list, the plan and sync are local stand-ins. If a user clears the browser or loses the phone, their data is gone unless they made a Google Drive backup.
 
 **Recommendation: easiest, low cost, scales well.**
 
@@ -263,7 +263,7 @@ create policy edit  on txns for update using (is_member(org_id, 'editor'));
 - Pending invite for this phone: `accept_invite()` adds the membership and the app opens that org.
 
 ### 5.3 Invite a member (replaces the local-only `ProfileOrgSheet` team list)
-1. Admin enters a phone and role, which inserts into `invitations`. The app shares a WhatsApp link ("You've been added to {shop} on Hisaab").
+1. Admin enters a phone and role, which inserts into `invitations`. The app shares a WhatsApp link ("You've been added to {shop} on RegisterBook").
 2. The invitee logs in with that phone and is auto-joined.
 3. **Seat limit** comes from the plan (§7). A `before insert` trigger on `memberships` rejects the insert when it's over the limit.
 4. Remove a member: delete the membership. Their device loses access on the next sync, and RLS blocks reads immediately.

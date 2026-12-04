@@ -1,6 +1,6 @@
 'use client'
 
-// Platform admin: Hisaab is invite-only, so every login is created here (or in the Supabase dashboard).
+// Platform admin: RegisterBook is invite-only, so every login is created here (or in the Supabase dashboard).
 // Add a user by email or mobile, optionally straight into an existing shop; disable / re-enable access.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -101,7 +101,7 @@ export function AdminUsers() {
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
         <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
-        <p className="text-xs text-neutral-500">Hisaab is invite-only. Add someone with a starting password, share it with them, and they sign in with email + password. If the email already has an account, only the shop access is added.</p>
+        <p className="text-xs text-neutral-500">RegisterBook is invite-only. Add someone with a starting password, share it with them, and they sign in with email + password. If the email already has an account, only the shop access is added.</p>
       </div>
 
       <form onSubmit={add} className="apple-card grid gap-3 p-4 md:grid-cols-3 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr_0.8fr_auto] md:items-end">

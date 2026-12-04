@@ -17,6 +17,7 @@ export function normalizePhone(rawPhone: string): string {
 }
 
 async function sha(s: string) {
+  // The 'hisaab:' salt is from the old app name; keep it so existing PINs still work.
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hisaab:' + s))
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
@@ -43,8 +44,8 @@ function explain(msg: string, method: LoginMethod): string {
     return 'Phone login is not switched on for this app yet. Use email instead, or ask the admin to enable an SMS provider in Supabase.'
   if (m.includes('signups not allowed') || m.includes('signup') && m.includes('disabled') || m.includes('user not found'))
     return method === 'email'
-      ? 'This email does not have access yet. Hisaab is invite-only: ask your admin or shop owner to add you.'
-      : 'This number does not have access yet. Hisaab is invite-only: ask your admin or shop owner to add you.'
+      ? 'This email does not have access yet. RegisterBook is invite-only: ask your admin or shop owner to add you.'
+      : 'This number does not have access yet. RegisterBook is invite-only: ask your admin or shop owner to add you.'
   if (m.includes('rate limit') || m.includes('security purposes'))
     return 'Too many codes requested. Please wait a minute and try again.'
   if (m.includes('expired') || m.includes('invalid')) return method === 'email' ? 'Wrong or expired code. Check the latest email.' : 'Wrong or expired OTP.'
@@ -57,7 +58,7 @@ export async function signInWithPassword(email: string, password: string): Promi
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
   if (error || !data.session) {
     const m = (error?.message || '').toLowerCase()
-    if (m.includes('invalid login')) return { ok: false, error: 'Wrong email or password. Hisaab is invite-only: ask your admin if you do not have an account.' }
+    if (m.includes('invalid login')) return { ok: false, error: 'Wrong email or password. RegisterBook is invite-only: ask your admin if you do not have an account.' }
     if (m.includes('banned')) return { ok: false, error: 'This account has been disabled. Contact your admin.' }
     return { ok: false, error: error?.message || 'Sign-in failed' }
   }

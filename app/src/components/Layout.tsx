@@ -45,7 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-6">
         {/* Sticky Translucent Header */}
-        {!isAddPage && <AppleHeader subtitle={t('app.name') || 'Hisaab'} />}
+        {!isAddPage && <AppleHeader subtitle={t('app.name') || 'RegisterBook'} />}
 
         {/* Page Content */}
         <main className="w-full flex-1 px-4 py-4 md:px-6 md:py-6">

@@ -196,7 +196,7 @@ export function Home() {
             </div>
             <div>
               <div className="apple-headline text-neutral-900 dark:text-white">
-                {t('onb.guideTitle') || 'Welcome to Hisaab!'}
+                {t('onb.guideTitle') || 'Welcome to RegisterBook!'}
               </div>
               <p className="text-xs text-neutral-600 dark:text-neutral-400">
                 {t('onb.guideBody') || 'Tap below to record your first Money In or Money Out.'}

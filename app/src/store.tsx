@@ -7,6 +7,7 @@ import { Check, Info, RotateCcw } from 'lucide-react'
 import { db } from './db/db'
 import type { Account, Business, Category, LedgerLine, Party, Txn } from './db/types'
 import { computeBalances, restoreVersion, hardDelete, type Balances } from './db/ledger'
+import { BrandLoader } from './components/Brand'
 
 interface Data {
   business: Business
@@ -74,12 +75,7 @@ export function DataProvider({ business, children }: { business: Business; child
 
   if (!value) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#F2F2F7] dark:bg-black">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#007AFF] border-t-transparent" />
-          <span className="text-sm font-medium text-neutral-500">Loading Hisaab...</span>
-        </div>
-      </div>
+      <BrandLoader />
     )
   }
 

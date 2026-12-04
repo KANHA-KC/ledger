@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Hisaab — Paisa Aaya, Paisa Gaya',
-        short_name: 'Hisaab',
+        name: 'RegisterBook — Business Ledger',
+        short_name: 'RegisterBook',
         description: 'Bilingual ledger for small businesses',
         theme_color: '#15803d',
         background_color: '#f8fafc',

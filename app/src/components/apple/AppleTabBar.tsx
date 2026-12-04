@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useData } from '../../store'
 import { CategoryNav } from '../CategoryNav'
+import { BrandMark } from '../Brand'
 
 export function AppleTabBar() {
   const pathname = usePathname()
@@ -25,7 +26,7 @@ export function AppleTabBar() {
   const { business } = useData()
   const [showAddMenu, setShowAddMenu] = useState(false)
 
-  const businessName = business?.name || 'Hisaab'
+  const businessName = business?.name || 'RegisterBook'
   const avatarInitial = businessName.trim() ? businessName.trim().charAt(0).toUpperCase() : 'H'
 
   // Don't show bottom bar on add entry page to give full room to numpad & direct focus
@@ -65,15 +66,7 @@ export function AppleTabBar() {
       {/* Desktop Sidebar (macOS style) */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-black/[0.06] bg-white/70 p-4 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#1C1C1E]/80 md:flex">
         {/* Brand */}
-        <div className="mb-6 flex items-center gap-3 px-2 pt-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#007AFF] text-xl font-extrabold text-white shadow-md">
-            ₹
-          </div>
-          <div>
-            <div className="apple-headline text-neutral-900 dark:text-white">Hisaab</div>
-            <div className="text-xs font-medium text-neutral-500">Business Ledger</div>
-          </div>
-        </div>
+        <BrandMark size={40} sub="Business Ledger" className="mb-6 gap-3 px-2 pt-2" />
 
         {/* Quick Add Buttons on Desktop */}
         <div className="mb-6 grid grid-cols-2 gap-2">

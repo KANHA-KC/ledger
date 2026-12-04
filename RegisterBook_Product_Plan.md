@@ -1,10 +1,10 @@
-# Hisaab — Bilingual Ledger for MSMEs in Chhattisgarh: Product Plan
+# RegisterBook — Bilingual Ledger for MSMEs in Chhattisgarh: Product Plan
 
 Nov 14, 2026
 
 ## 1. Vision, problem and users
 
-Hisaab (working name) is a bilingual, mobile-first ledger that lets a small shop owner in Chhattisgarh record money in, money out, and see "am I making money?" in under 10 seconds per entry. It replaces the paper *khata* and the memory-based accounting most micro businesses still run on, without asking the owner to learn accounting.
+RegisterBook (formerly the working name Hisaab) is a bilingual, mobile-first ledger that lets a small shop owner in Chhattisgarh record money in, money out, and see "am I making money?" in under 10 seconds per entry. It replaces the paper *khata* and the memory-based accounting most micro businesses still run on, without asking the owner to learn accounting.
 
 **The problem.** Micro enterprises (kirana, hardware, tailoring, dairy, mandi traders, SHG-run units) mostly track money in a notebook or in their head. They cannot answer simple questions: how much did I spend on stock this month, who owes me, is the business growing. Existing apps (Tally, Vyapar, Khatabook) are either built for accountants, cluttered with GST/invoicing features, or English-first. Users in tier-3 towns and villages with low digital and text literacy drop off.
 
@@ -306,7 +306,7 @@ No email, no GST number, no business registration required.
 
 - **Pilot:** 50–100 shops across one urban (Raipur), one semi-urban (Dhamtari or Durg-Bhilai) and one rural block for 8 weeks before paid launch.
 - **Channels:** SHG federations and Bihan (state rural livelihood mission), CSC operators (Common Service Centres), local CA offices, trader associations (vyapari sangh), cooperative banks and MFIs.
-- **Field champions (Hisaab Mitra):** local youth paid per active user (active = 20+ entries in first month), not per install.
+- **Field champions (RegisterBook Mitra):** local youth paid per active user (active = 20+ entries in first month), not per install.
 - **Referral:** 1 free month of Basic for both sides when a shop invites another.
 - **Content:** WhatsApp-forwardable demo videos, local-language YouTube Shorts, demos at weekly haats.
 
@@ -354,7 +354,7 @@ If the pilot misses the retention gate, extend it and fix the entry flow before 
 
 **Open questions**
 
-- [ ] Final product name and brand (Hisaab is a placeholder; check trademark).
+- [x] Final product name: RegisterBook (was the placeholder Hisaab; trademark check still to do).
 - [ ] Should Chhattisgarhi be in the MVP UI, or audio help only at first?
 - [ ] PWA only, or also a Play Store wrapper (TWA) at launch for discoverability?
 - [ ] Pricing validation: run ₹49 vs ₹29 monthly test in the pilot.

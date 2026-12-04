@@ -1,4 +1,4 @@
-# Hisaab — Apple Design Redesign & Next.js App Router
+# RegisterBook — Apple Design Redesign & Next.js App Router
 
 Bilingual (हिंदी / English), offline-first ledger for small businesses, redesigned with **Apple Design System** aesthetics and converted to a **Next.js App Router** architecture optimized for lowest resource consumption.
 

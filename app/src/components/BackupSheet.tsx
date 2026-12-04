@@ -319,7 +319,7 @@ export function BackupSheet({
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileSelected}
-                  accept=".json,.e2ee,.hisaab"
+                  accept=".json,.e2ee,.registerbook,.hisaab"
                   className="hidden"
                 />
               </div>
@@ -336,7 +336,7 @@ export function BackupSheet({
                     {t('backup.schedule') || 'Back up to Google Drive (Schedule)'}
                   </div>
                   <div className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
-                    Automatically saves your business hisaab
+                    Automatically saves your business register
                   </div>
                 </div>
               </div>
@@ -423,7 +423,7 @@ export function BackupSheet({
               Create a Backup Password
             </h3>
             <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-              Your backup will be encrypted with AES-256-GCM. If you lose this password, nobody (not even Google or Hisaab) can restore your data.
+              Your backup will be encrypted with AES-256-GCM. If you lose this password, nobody (not even Google or RegisterBook) can restore your data.
             </p>
           </div>
 

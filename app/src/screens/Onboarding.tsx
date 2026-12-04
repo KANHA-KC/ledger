@@ -18,6 +18,7 @@ import { TranslitInput } from '../components/TranslitInput'
 import { AppleNumpad } from '../components/apple/AppleNumpad'
 import { money } from '../lib/format'
 import { PinPad } from './PinPad'
+import { BrandMark, InlineLoader } from '../components/Brand'
 
 type Step = 'lang' | 'phone' | 'otp' | 'choose' | 'pin' | 'pin2' | 'biz' | 'opening'
 
@@ -75,7 +76,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
   }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = async (openingRupees: string) => {
-    const bizName = name.trim() || t(`onb.type.${type ?? 'other'}`) || 'Hisaab Store'
+    const bizName = name.trim() || t(`onb.type.${type ?? 'other'}`) || 'My Shop'
     const bizType = type ?? 'other'
     const lang = i18n.language === 'en' ? 'en' : 'hi'
 
@@ -118,14 +119,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
             <div className="h-10 w-10" />
           )}
 
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#007AFF] text-base font-extrabold text-white shadow-sm">
-              ₹
-            </div>
-            <span className="apple-headline text-neutral-900 dark:text-white">
-              {t('app.name') || 'Hisaab'}
-            </span>
-          </div>
+          <BrandMark size={36} />
 
           <div className="h-10 w-10" />
         </div>
@@ -188,10 +182,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
           <p className="mt-0.5 text-xs text-neutral-500">Your data is saved to your account and appears on all your devices.</p>
         </div>
         {restoring ? (
-          <div className="flex flex-col items-center gap-3 py-8 text-sm text-neutral-600 dark:text-neutral-300">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#007AFF] border-t-transparent" />
-            Loading your shop…
-          </div>
+          <InlineLoader label="Loading your shop…" />
         ) : (
           <CloudLogin onSignedIn={afterSignIn} />
         )}
@@ -435,7 +426,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
           {t('act.skip') || 'Skip'}
         </Btn>
         <Btn tone="in" onClick={() => finish(opening)}>
-          {t('onb.start') || 'Start Hisaab'}
+          {t('onb.start') || 'Start RegisterBook'}
         </Btn>
       </div>
     </>,

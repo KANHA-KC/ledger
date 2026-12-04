@@ -92,8 +92,8 @@ export function More({
       } catch {}
     }
     syncUser()
-    window.addEventListener('hisaab_user_updated', syncUser)
-    return () => window.removeEventListener('hisaab_user_updated', syncUser)
+    window.addEventListener('registerbook_user_updated', syncUser)
+    return () => window.removeEventListener('registerbook_user_updated', syncUser)
   }, [])
 
   const links = [
@@ -364,7 +364,7 @@ export function More({
             icon={<Download className="h-4 w-4" />}
             iconBg="bg-[#007AFF]"
             title={t('more.deviceBackup') || 'Download Backup to Device'}
-            subtitle="Save offline encrypted .hisaab file on your phone"
+            subtitle="Save offline encrypted .registerbook file on your phone"
             chevron
             onClick={async () => {
               try {
@@ -376,7 +376,7 @@ export function More({
             }}
           />
           <a
-            href={`https://wa.me/?text=${encodeURIComponent('Hisaab app — madad chahiye')}`}
+            href={`https://wa.me/?text=${encodeURIComponent('RegisterBook app — madad chahiye')}`}
             target="_blank"
             rel="noreferrer"
             className="block"

@@ -1,6 +1,6 @@
 {
-  "name": "Hisaab — Business Ledger",
-  "short_name": "Hisaab",
+  "name": "RegisterBook — Business Ledger",
+  "short_name": "RegisterBook",
   "description": "Bilingual offline-first business ledger for shops and enterprises.",
   "start_url": "/",
   "display": "standalone",

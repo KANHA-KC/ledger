@@ -119,7 +119,7 @@ export function Reports() {
         ])
       }),
     ]
-    download(`hisaab-report-${month.slice(0, 7)}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
+    download(`registerbook-report-${month.slice(0, 7)}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
   }
 
   return (

@@ -194,6 +194,49 @@ nextjs-portal,
   display: none !important;
 }
 
+/* RegisterBook brand loader */
+.rb-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.rb-logo-anim .rb-line {
+  animation: rb-write 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+}
+.rb-logo-anim .rb-l2 { animation-delay: 0.18s; }
+.rb-logo-anim .rb-l3 { animation-delay: 0.36s; }
+.rb-logo-anim .rb-ribbon {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: rb-ribbon 1.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes rb-write {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  35% { stroke-dashoffset: 0; }
+  82% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes rb-ribbon {
+  0%, 55% { transform: scaleY(1); }
+  70% { transform: scaleY(1.18); }
+  85%, 100% { transform: scaleY(1); }
+}
+.rb-float { animation: rb-float 3s ease-in-out infinite; }
+@keyframes rb-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.rb-bar { animation: rb-bar 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes rb-bar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+/* Wait a beat before showing, so quick loads don't flash the loader */
+.rb-loader-in { animation: rb-in 0.35s cubic-bezier(0.23, 1, 0.32, 1) 0.12s both; }
+@keyframes rb-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {

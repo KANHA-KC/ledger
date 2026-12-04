@@ -48,8 +48,8 @@ export function CloudSyncCard({ business }: { business: Business }) {
   useEffect(() => {
     refresh()
     const h = () => { getSyncState().then(setState) }
-    window.addEventListener('hisaab_sync_state', h)
-    return () => window.removeEventListener('hisaab_sync_state', h)
+    window.addEventListener('registerbook_sync_state', h)
+    return () => window.removeEventListener('registerbook_sync_state', h)
   }, [refresh])
 
   const syncNow = async () => {

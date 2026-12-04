@@ -13,7 +13,7 @@ export function entryHead(t: TFunction) {
     t('reports.party_col'), t('reports.note_col'), t('filter.tag'), t('reports.debit'), t('reports.credit')]
 }
 
-export function downloadEntriesCSV(list: Txn[], d: D, t: TFunction, name = 'hisaab-entries') {
+export function downloadEntriesCSV(list: Txn[], d: D, t: TFunction, name = 'registerbook-entries') {
   const rows = entriesRows([...list].reverse(), { ...d.maps, lang: d.lang }, entryHead(t))
   download(`${name}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
 }

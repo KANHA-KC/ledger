@@ -47,7 +47,7 @@ async function setState(patch: Partial<SyncState>) {
   const prev = await getSetting<SyncState>('syncState', { signedIn: false, lastOkAt: null, lastError: null, pending: 0 })
   const pending = await db.outbox.count()
   await setSetting('syncState', { ...prev, ...patch, pending })
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('hisaab_sync_state'))
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('registerbook_sync_state'))
 }
 
 export async function getSyncState(): Promise<SyncState> {

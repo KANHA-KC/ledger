@@ -66,7 +66,7 @@ export async function exportAll() {
     db.businesses.toArray(), db.accounts.toArray(), db.categories.toArray(), db.parties.toArray(),
     db.txns.toArray(), db.lines.toArray(), db.dict.toArray(),
   ])
-  download(`hisaab-backup-${new Date().toISOString().slice(0, 10)}.json`,
+  download(`registerbook-backup-${new Date().toISOString().slice(0, 10)}.json`,
     JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), businesses, accounts, categories, parties, txns, lines, dict }, null, 2),
     'application/json')
 }

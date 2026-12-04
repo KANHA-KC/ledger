@@ -1,10 +1,10 @@
 /**
- * Hisaab End-to-End Encrypted (E2EE) Local & Cloud Backup System
+ * RegisterBook End-to-End Encrypted (E2EE) Local & Cloud Backup System
  * Architecture:
  * 1. Collects all database tables (Dexie: businesses, accounts, categories, parties, txns, lines, dict, settings)
  * 2. Client-side encryption via Web Crypto API (AES-256-GCM + PBKDF2 with 100,000 iterations & SHA-256)
  * 3. Direct REST API upload to user's Google Drive hidden sandbox (appDataFolder)
- * 4. Local device download/import of .hisaab / .json archives
+ * 4. Local device download/import of .registerbook / .hisaab / .json archives
  * 5. Automatic scheduled backups (Daily / Weekly / Monthly) + On-demand manual backups
  */
 
@@ -14,7 +14,7 @@ import { todayISO } from './format'
 
 export interface BackupMetadata {
   version: number
-  appName: 'Hisaab'
+  appName: 'RegisterBook' | 'Hisaab'
   createdAt: string
   businessId: string
   businessName: string
@@ -192,10 +192,10 @@ export async function generateBackupPackage(passphrase?: string): Promise<{ payl
   const payload: BackupPayload = {
     metadata: {
       version: 1,
-      appName: 'Hisaab',
+      appName: 'RegisterBook',
       createdAt: new Date().toISOString(),
       businessId: activeBizId || 'default',
-      businessName: activeBiz?.name || 'Hisaab Ledger',
+      businessName: activeBiz?.name || 'RegisterBook',
       entryCount,
       partyCount,
       encrypted,
@@ -216,7 +216,7 @@ export async function restoreFromBackupString(backupStr: string, passphrase?: st
     throw new Error('MALFORMED_BACKUP_FILE')
   }
 
-  if (!parsed.metadata || parsed.metadata.appName !== 'Hisaab') {
+  if (!parsed.metadata || !['RegisterBook', 'Hisaab'].includes(parsed.metadata.appName)) {
     throw new Error('NOT_A_HISAAB_BACKUP')
   }
 
@@ -256,8 +256,8 @@ export async function exportLocalDeviceBackup(passphrase?: string): Promise<numb
   const { payload, rawBytes } = await generateBackupPackage(passphrase)
   const jsonStr = JSON.stringify(payload, null, 2)
   const dateStr = new Date().toISOString().slice(0, 10)
-  const ext = payload.metadata.encrypted ? 'hisaab.e2ee' : 'hisaab.json'
-  download(`hisaab-backup-${dateStr}.${ext}`, jsonStr, 'application/json')
+  const ext = payload.metadata.encrypted ? 'registerbook.e2ee' : 'registerbook.json'
+  download(`registerbook-backup-${dateStr}.${ext}`, jsonStr, 'application/json')
 
   const now = new Date().toISOString()
   await setSetting('backup_last_local', now)
@@ -356,6 +356,7 @@ export async function uploadToGoogleDrive(accessToken: string, payload: BackupPa
   }
 
   const metadata = {
+    // Name kept from the Hisaab days so existing Drive backups keep being updated.
     name: 'hisaab_backup_vault.e2ee',
     parents: ['appDataFolder'],
     mimeType: 'application/json',
@@ -382,7 +383,7 @@ export async function uploadToGoogleDrive(accessToken: string, payload: BackupPa
   }
 
   // Upload or update via multipart REST API
-  const boundary = '-------HisaabBoundary' + Math.random().toString(36).substring(2)
+  const boundary = '-------RegisterBookBoundary' + Math.random().toString(36).substring(2)
   const delimiter = `\r\n--${boundary}\r\n`
   const closeDelimiter = `\r\n--${boundary}--`
 

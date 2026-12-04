@@ -14,7 +14,7 @@ import type {
   Txn,
 } from './types'
 
-export class HisaabDB extends Dexie {
+export class RegisterBookDB extends Dexie {
   businesses!: Table<Business, string>
   accounts!: Table<Account, string>
   categories!: Table<Category, string>
@@ -27,6 +27,7 @@ export class HisaabDB extends Dexie {
   outbox!: Table<OutboxItem, string>
 
   constructor() {
+    // Database name is from the old app name; renaming it would lose data saved on devices.
     super('hisaab')
     this.version(1).stores({
       businesses: 'id',
@@ -59,7 +60,7 @@ export class HisaabDB extends Dexie {
   }
 }
 
-export const db = new HisaabDB()
+export const db = new RegisterBookDB()
 
 export const uuid = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto

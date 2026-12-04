@@ -7,6 +7,7 @@ import { checkPin, setPin, verifyOtp, sendOtp, getCurrentCloudUser, type LoginMe
 import { Btn, inputCls } from '../components/ui'
 import { PinPad } from './PinPad'
 import { LogOutDialog } from '../components/LogOutDialog'
+import { Logo } from '../components/Brand'
 
 
 export function Lock({
@@ -29,9 +30,7 @@ export function Lock({
   return (
     <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-y-auto bg-[#F2F2F7]/95 p-6 backdrop-blur-2xl dark:bg-black/95">
       {/* Brand Icon */}
-      <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-[22px] bg-[#007AFF] text-3xl font-extrabold text-white shadow-lg">
-        ₹
-      </div>
+      <Logo size={64} className="mb-2 drop-shadow-lg" />
       <div className="mb-8 flex items-center gap-1.5 text-sm font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
         <LockIcon className="h-4 w-4" />
         <span>{businessName}</span>
@@ -42,7 +41,7 @@ export function Lock({
           <PinPad
             key="pin"
             title={t('lock.title') || 'Enter Passcode'}
-            subtitle="Hisaab is locked"
+            subtitle="RegisterBook is locked"
             error={err}
             onDone={async (p) => {
               if (await checkPin(p)) {

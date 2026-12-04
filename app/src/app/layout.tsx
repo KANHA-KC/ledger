@@ -3,13 +3,14 @@ import './globals.css'
 import { AppShell } from '../components/AppShell'
 
 export const metadata: Metadata = {
-  title: 'Hisaab — Smart Ledger for Business',
+  title: 'RegisterBook — Smart Ledger for Business',
   description: 'Bilingual (हिंदी / English) Apple-designed offline-first business ledger.',
   manifest: '/manifest.json',
+  icons: { icon: '/icon.svg', apple: '/icon.svg' },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Hisaab',
+    title: 'RegisterBook',
   },
 }
 

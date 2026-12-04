@@ -1,5 +1,5 @@
 {
-  "app": { "name": "Hisaab", "tagline": "Money in, money out — all in one place, in your language." },
+  "app": { "name": "RegisterBook", "tagline": "Money in, money out — all in one place, in your language." },
   "nav": { "home": "Home", "entries": "Entries", "udhaar": "Udhaar", "more": "More", "profile": "Profile", "add": "Add", "reports": "Reports", "categories": "Categories", "wallets": "Wallets", "bin": "Bin", "settings": "Settings" },
   "act": {
     "in": "Money In", "out": "Money Out", "inShort": "+ Money In", "outShort": "− Money Out",

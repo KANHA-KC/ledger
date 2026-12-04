@@ -455,7 +455,7 @@ export function Bin() {
       ]),
     ]
 
-    download(`hisaab-recycle-bin-${todayISO()}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
+    download(`registerbook-recycle-bin-${todayISO()}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
     toast({ text: t('bin.exportCSV') || 'CSV exported successfully', tone: 'ok' })
   }
 
@@ -499,8 +499,8 @@ export function Bin() {
     `
 
     printHTML(
-      `${business?.name || 'Hisaab'} — ${t('bin.title') || 'Recycle Bin'}`,
-      `<h1>${business?.name || 'Hisaab'} — ${t('bin.title') || 'Recycle Bin'}</h1>${tableHtml}`,
+      `${business?.name || 'RegisterBook'} — ${t('bin.title') || 'Recycle Bin'}`,
+      `<h1>${business?.name || 'RegisterBook'} — ${t('bin.title') || 'Recycle Bin'}</h1>${tableHtml}`,
       lang
     )
   }
