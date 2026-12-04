@@ -1,12 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { Wallets } from '../../screens/Wallets'
 
+// Wallets: opening balances, wallet names and transfers. Home's "Set opening balance" opens this.
 export default function Page() {
-  const router = useRouter()
-  useEffect(() => {
-    router.replace('/')
-  }, [router])
-  return null
+  return <Wallets />
 }

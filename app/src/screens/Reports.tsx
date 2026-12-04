@@ -98,9 +98,9 @@ export function Reports() {
       ['Month', t('reports.in') || 'Money In', t('reports.out') || 'Money Out', t('reports.left') || 'Balance'],
       ...months.map((r) => [formatMonth(r.m, lang), r.a / 100, r.g / 100, r.b / 100]),
       [],
-      [t('reports.category') || 'Category Breakdown', mLabel],
+      [t('reports.category') || 'Register Breakdown', mLabel],
       [
-        t('reports.category_col') || 'Category',
+        t('reports.category_col') || 'Register',
         t('reports.type_col') || 'Type',
         t('reports.entries_col') || 'Entries',
         t('reports.amount_col') || 'Amount',
@@ -246,7 +246,7 @@ export function Reports() {
         <div className="apple-card p-4 min-w-0 overflow-hidden">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="apple-headline min-w-0 truncate text-neutral-900 dark:text-white">
-              {t('reports.category') || 'Category Breakdown'}
+              {t('reports.category') || 'Register Breakdown'}
             </h3>
             <div className="w-52 shrink-0">
               <AppleSegmentedControl
@@ -269,7 +269,7 @@ export function Reports() {
               <thead>
                 <tr className="border-b border-black/[0.06] text-neutral-400 dark:border-white/[0.08]">
                   <th className="pb-2 text-left font-semibold">
-                    {t('reports.category_col') || 'Category'}
+                    {t('reports.category_col') || 'Register'}
                   </th>
                   <th className="pb-2 text-right font-semibold">
                     {t('reports.entries_col') || 'Entries'}

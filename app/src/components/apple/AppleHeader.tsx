@@ -95,14 +95,6 @@ export function AppleHeader({
           ) : (
             /* Brand badge + category menu button for mobile when sidebar is hidden */
             <div className="flex items-center gap-2 md:hidden">
-              <button
-                type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-label="Open categories menu"
-                className="apple-press -ml-1 flex h-9 w-9 items-center justify-center rounded-full text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
               <Logo size={32} />
               <span className="text-base font-bold tracking-tight text-neutral-900 dark:text-white">
                 Register<span className="text-[#007AFF]">Book</span>
@@ -146,6 +138,18 @@ export function AppleHeader({
           </Link>
 
           {rightAction}
+
+          {/* Category menu button: mobile only, on the right (desktop has the sidebar) */}
+          {!showBack && (
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open registers menu"
+              className="apple-press -mr-1 flex h-9 w-9 items-center justify-center rounded-full text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800 md:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -162,11 +166,11 @@ export function AppleHeader({
         </div>
       )}
       {menuOpen && createPortal(
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Categories menu">
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Registers menu">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col bg-white shadow-2xl dark:bg-[#1C1C1E]">
+          <div className="absolute inset-y-0 right-0 flex w-[82%] max-w-xs flex-col bg-white shadow-2xl dark:bg-[#1C1C1E]">
             <div className="flex h-14 items-center justify-between border-b border-black/[0.06] px-4 dark:border-white/[0.08]">
-              <span className="apple-headline text-neutral-900 dark:text-white">{t('nav.categories') || 'Categories'}</span>
+              <span className="apple-headline text-neutral-900 dark:text-white">{t('nav.categories') || 'Registers'}</span>
               <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu"
                 className="apple-press flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 dark:bg-[#2C2C2E]">
                 <X className="h-4 w-4" />
@@ -176,7 +180,7 @@ export function AppleHeader({
               <CategoryNav onNavigate={() => setMenuOpen(false)} />
               <Link href="/categories" onClick={() => setMenuOpen(false)}
                 className="mt-2 block rounded-xl px-3 py-2 text-sm font-semibold text-[#007AFF] dark:text-[#0A84FF]">
-                {t('nav.categories') || 'Categories'} — Edit
+                {t('nav.categories') || 'Registers'} — Edit
               </Link>
             </div>
           </div>

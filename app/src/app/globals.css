@@ -173,7 +173,8 @@ input, textarea {
 }
 
 /* High Contrast Mode */
-.hc {
+/* On <html> only: a filter on any other element breaks position:fixed (the bottom tab bar would scroll away). */
+html.hc {
   filter: contrast(1.3);
 }
 

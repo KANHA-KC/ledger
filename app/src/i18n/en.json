@@ -1,7 +1,7 @@
 {
   "app": { "name": "RegisterBook", "tagline": "Money in, money out — all in one place, in your language." },
-  "nav": { "home": "Home", "entries": "Entries", "udhaar": "Udhaar", "more": "More", "profile": "Profile", "add": "Add", "reports": "Reports", "categories": "Categories", "wallets": "Wallets", "bin": "Bin", "settings": "Settings" },
-  "act": {
+  "nav": { "home": "Home", "entries": "Entries", "udhaar": "Udhaar", "more": "More", "profile": "Profile", "add": "Add", "reports": "Reports", "categories": "Registers", "wallets": "Wallets", "bin": "Bin", "settings": "Settings" },
+  "act": { "listen": "Listen",
     "in": "Money In", "out": "Money Out", "inShort": "+ Money In", "outShort": "− Money Out",
     "save": "Save", "saveChanges": "Save Changes", "cancel": "Cancel", "undo": "Undo", "edit": "Edit", "rename": "Rename", "delete": "Delete", "restore": "Restore",
     "next": "Next", "back": "Back", "done": "Done", "skip": "Skip", "seeAll": "See all", "filter": "Filter",
@@ -17,7 +17,7 @@
   },
   "home": {
     "incomeCategories": "Money In",
-    "noIncomeCats": "No Money In categories yet",
+    "noIncomeCats": "No Money In registers yet",
     "wallets": "Your money", "udhaarTitle": "Udhaar", "toGet": "To receive", "toGive": "To pay",
     "fromPeople": "{count, plural, =0 {no one} one {from # person} other {from # people}}",
     "toPeople": "{count, plural, =0 {no one} one {to # person} other {to # people}}",
@@ -35,7 +35,7 @@
     "tags": "Tags", "tagsPh": "e.g. Diwali, Shop 2", "onCreditIn": "Not paid yet — on udhaar", "onCreditOut": "Not paid yet — bought on udhaar",
     "saved": "Saved", "updated": "Updated", "enterAmount": "Type an amount first, using the number pad", "voiceHeard": "Heard: \"{text}\"",
     "voiceCheck": "Please check and save", "editTitle": "Edit entry", "history": "{count, plural, one {Edited # time} other {Edited # times}}",
-    "moreCategories": "Manage categories"
+    "moreCategories": "Manage registers"
   },
   "party": {
     "pick": "Choose person", "new": "New person", "name": "Name", "namePh": "e.g. Ramesh Gupta", "phone": "Phone (optional)",
@@ -47,42 +47,42 @@
   },
   "udhaar": { "title": "Udhaar", "toGet": "To receive", "toGive": "To pay", "emptyGet": "No one owes you money", "emptyGive": "You don't owe anyone", "giveUdhaar": "Give udhaar", "takeUdhaar": "Take udhaar", "all": "All people" },
   "entries": {
-    "title": "Entries", "summary": "{count, plural, one {# entry} other {# entries}} · {total}", "searchPh": "Search note, person, category",
+    "title": "Entries", "summary": "{count, plural, one {# entry} other {# entries}} · {total}", "searchPh": "Search note, person, register",
     "dayIn": "in {amount}", "dayOut": "out {amount}", "empty": "No entries match", "emptyAll": "No entries yet",
     "onCredit": "Udhaar", "transfer": "Moved", "deleteConfirm": "Delete this entry? It will stay in the Bin for 30 days.", "deleted": "Moved to Bin",
-    "dateCol": "Date", "typeCol": "Type", "catCol": "Category", "noteCol": "Description / Note", "walletCol": "Wallet", "amountCol": "Amount", "actionsCol": "Action",
+    "dateCol": "Date", "typeCol": "Type", "catCol": "Register", "noteCol": "Description / Note", "walletCol": "Wallet", "amountCol": "Amount", "actionsCol": "Action",
     "selectAll": "Select all", "selectedCount": "{count, plural, one {# selected} other {# selected}}", "selectedTotal": "Total: {total}",
     "bulkDelete": "Delete ({count})", "bulkDeleteConfirm": "Move {count, plural, one {# entry} other {# entries}} to Recycle Bin? They can be restored within 30 days.",
     "bulkDeleted": "Moved {count, plural, one {# entry} other {# entries}} to Recycle Bin",
-    "changeCategory": "Change Category", "chooseNewCategory": "Choose category for selected entries",
-    "bulkCategoryUpdated": "Updated category for {count, plural, one {# entry} other {# entries}}",
+    "changeCategory": "Change Register", "chooseNewCategory": "Choose register for selected entries",
+    "bulkCategoryUpdated": "Updated register for {count, plural, one {# entry} other {# entries}}",
     "exportSelected": "Export", "clearSelection": "Cancel", "allTypes": "All Entries", "allTime": "All Time", "edit": "Edit",
     "renameNote": "Rename / Edit Note", "renameNoteSub": "Update description or note for this entry", "noteUpdated": "Entry note updated", "editFull": "Edit Entry", "selectMultiple": "Select Multiple", "actionsTitle": "Entry Actions", "selected": "selected", "movedToBin": "Moved entry to Recycle Bin"
   },
   "filter": {
-    "title": "Filter", "direction": "Type", "both": "Both", "dateRange": "Date", "category": "Category", "wallet": "Wallet", "party": "Person",
+    "title": "Filter", "direction": "Type", "both": "Both", "dateRange": "Date", "category": "Register", "wallet": "Wallet", "party": "Person",
     "tag": "Tag", "amount": "Amount", "min": "Min ₹", "max": "Max ₹", "credit": "Udhaar only", "all": "All"
   },
   "reports": {
-    "title": "Reports", "monthly": "Monthly summary", "category": "Category report", "in": "Money In", "out": "Money Out", "left": "Left",
+    "title": "Reports", "monthly": "Monthly summary", "category": "Register report", "in": "Money In", "out": "Money Out", "left": "Left",
     "share": "Share", "pdf": "PDF", "excel": "Excel", "openingTitle": "Opening wallet balances", "shareText": "{business} — {period}: Money In {in}, Money Out {out}, Left {left}",
-    "lockedNote": "Free plan shows the last 3 months. Exports and full history are part of Basic (trial active).", "category_col": "Category", "amount_col": "Amount", "share_col": "Share", "entries_col": "Entries",
+    "lockedNote": "Free plan shows the last 3 months. Exports and full history are part of Basic (trial active).", "category_col": "Register", "amount_col": "Amount", "share_col": "Share", "entries_col": "Entries",
     "date_col": "Date", "type_col": "Type", "wallet_col": "Wallet", "party_col": "Person", "note_col": "Note", "debit": "Money Out", "credit": "Money In", "account": "Account"
   },
   "cat": {
-    "title": "Categories", "searchPh": "Search categories…", "in": "Money In", "out": "Money Out", "new": "New category", "name": "Name", "icon": "Picture", "color": "Colour",
+    "title": "Registers", "searchPh": "Search registers…", "in": "Money In", "out": "Money Out", "new": "New register", "name": "Name", "icon": "Picture", "color": "Colour",
     "parent": "Inside (optional)", "none": "None", "hide": "Hide", "show": "Show", "hidden": "Hidden", "merge": "Merge into…", "mergeConfirm": "Move all entries from {from} into {to}?",
-    "mergeDone": "Merged", "special": "Udhaar", "delete": "Delete category",
+    "mergeDone": "Merged", "special": "Udhaar", "delete": "Delete register",
     "deleteConfirm": "Are you sure you want to delete \"{name}\"? It will be moved to the Recycle Bin for 30 days.",
-    "deleteWithDataTitle": "Switch Category & Delete",
+    "deleteWithDataTitle": "Switch Register & Delete",
     "hasDataWarning": "\"{name}\" has {count, plural, one {# entry} other {# entries}}.",
-    "switchInstructions": "To delete this category, please select another category to move these entries to:",
-    "noOtherCategories": "No other categories available to switch entries to. Please create another category first.",
+    "switchInstructions": "To delete this register, please select another register to move these entries to:",
+    "noOtherCategories": "No other registers available to switch entries to. Please create another register first.",
     "switchAndDelete": "Move & Delete",
-    "deleteDone": "Category moved to Recycle Bin",
-    "movedToBin": "Category moved to Recycle Bin",
-    "restored": "Category restored",
-    "permanentDeleted": "Category permanently deleted",
+    "deleteDone": "Register moved to Recycle Bin",
+    "movedToBin": "Register moved to Recycle Bin",
+    "restored": "Register restored",
+    "permanentDeleted": "Register permanently deleted",
     "switchAndDeleted": "Moved entries to \"{target}\" and moved \"{name}\" to Recycle Bin"
   },
   "wallet": {
@@ -109,18 +109,18 @@
     "shortcuts": "Keyboard: I = money in, O = money out, / = search"
   },
   "bin": {
-    "title": "Recycle Bin", "note": "Deleted entries and categories stay here for 30 days before permanent removal",
-    "empty": "Recycle Bin is empty", "emptyBody": "No deleted transactions or categories found",
+    "title": "Recycle Bin", "note": "Deleted entries and registers stay here for 30 days before permanent removal",
+    "empty": "Recycle Bin is empty", "emptyBody": "No deleted transactions or registers found",
     "daysLeft": "{days, plural, one {# day left} other {# days left}}",
     "emptyBin": "Empty Bin", "emptyBinConfirm": "Are you sure you want to permanently delete all items in the Recycle Bin? This action cannot be undone.",
-    "emptied": "Recycle Bin emptied", "all": "All", "transactions": "Entries", "categories": "Categories", "deleteForever": "Delete Forever",
-    "recoverMissing": "Check Missing", "recoverDone": "Recovered {count} missing category to Recycle Bin", "noNewRecovered": "No missing categories found",
-    "entryPermanentlyDeleted": "Entry permanently deleted", "categoryPermanentlyDeleted": "Category permanently deleted",
+    "emptied": "Recycle Bin emptied", "all": "All", "transactions": "Entries", "categories": "Registers", "deleteForever": "Delete Forever",
+    "recoverMissing": "Check Missing", "recoverDone": "Recovered {count} missing register to Recycle Bin", "noNewRecovered": "No missing registers found",
+    "entryPermanentlyDeleted": "Entry permanently deleted", "categoryPermanentlyDeleted": "Register permanently deleted",
     "searchPh": "Search deleted items, notes, or amounts…",
     "exportCSV": "Export CSV", "printPDF": "Print / PDF", "tableView": "Table View", "cardsView": "Cards View",
     "allTypes": "All Types", "allDirections": "All (Money In / Money Out)", "allExpiry": "All Expiry",
     "expiringSoon": "Expiring soon (< 7 days)", "safeExpiry": "7+ days left",
-    "colItem": "Item / Payment Name", "colCategory": "Category", "colType": "Category", "colDirection": "Type (Money In / Money Out)", "colPaymentType": "Type (Money In / Money Out)", "colAmount": "Amount",
+    "colItem": "Item / Payment Name", "colCategory": "Register", "colType": "Register", "colDirection": "Type (Money In / Money Out)", "colPaymentType": "Type (Money In / Money Out)", "colAmount": "Amount",
     "colDeleted": "Deleted Date", "colExpires": "Expires", "colActions": "Actions",
     "selectedCount": "{count} selected", "restoreSelected": "Restore Selected", "deleteSelected": "Delete Forever",
     "bulkDeleteConfirm": "Permanently delete {count} selected items? This cannot be undone.",
@@ -147,5 +147,5 @@
     "schedule": "Back up to Google Drive (Schedule)",
     "success": "Backup complete! Saved to your device & cloud."
   },
-  "misc": { "you": "You", "noCategory": "No category", "all": "All", "paise": "Amount", "loading": "Loading…" }
+  "misc": { "you": "You", "noCategory": "No register", "all": "All", "paise": "Amount", "loading": "Loading…" }
 }

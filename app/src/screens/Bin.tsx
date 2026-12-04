@@ -92,7 +92,7 @@ export function Bin() {
   useEffect(() => {
     if (business?.id && business?.type) {
       syncOrphanedCategoriesToBin(business.id, business.type).catch((err) => {
-        console.error('Failed to sync orphaned categories to bin:', err)
+        console.error('Failed to sync orphaned registers to bin:', err)
       })
     }
   }, [business?.id, business?.type])
@@ -140,7 +140,7 @@ export function Bin() {
           daysBetween(todayISO(), addDaysISO(deletedDate.slice(0, 10), 30))
         )
         const isTransfer = x.direction === 'transfer'
-        const catName = nm(c) || (isTransfer ? (t('entries.transfer') || 'Transfer') : (t('misc.noCategory') || 'Uncategorized'))
+        const catName = nm(c) || (isTransfer ? (t('entries.transfer') || 'Transfer') : (t('misc.noCategory') || 'No register'))
         const walletLabel = isTransfer && w && to ? `${nm(w)} → ${nm(to)}` : w ? nm(w) : undefined
 
         // Left-most primary name: note or person name or category/wallet
@@ -364,13 +364,13 @@ export function Bin() {
         })
       } else {
         toast({
-          text: t('bin.noNewRecovered') || 'No additional deleted categories found',
+          text: t('bin.noNewRecovered') || 'No additional deleted registers found',
           tone: 'info',
         })
       }
     } catch (err) {
       console.error(err)
-      toast({ text: 'Error searching for missing categories', tone: 'info' })
+      toast({ text: 'Error searching for missing registers', tone: 'info' })
     } finally {
       setIsRecovering(false)
     }
@@ -411,7 +411,7 @@ export function Bin() {
       } else {
         await hardDeleteCategory(target.id)
         toast({
-          text: t('bin.categoryPermanentlyDeleted') || 'Category permanently deleted',
+          text: t('bin.categoryPermanentlyDeleted') || 'Register permanently deleted',
           tone: 'ok',
         })
       }
@@ -430,7 +430,7 @@ export function Bin() {
   const handleExportCSV = () => {
     const header = [
       t('bin.colItem') || 'Item / Payment Name',
-      t('bin.colCategory') || 'Category',
+      t('bin.colCategory') || 'Register',
       t('bin.colPaymentType') || 'Type (Money In / Money Out)',
       t('bin.colAmount') || 'Amount (₹)',
       t('bin.colDeleted') || 'Deleted Date',
@@ -487,7 +487,7 @@ export function Bin() {
         <thead>
           <tr>
             <th>${t('bin.colItem') || 'Item / Payment Name'}</th>
-            <th>${t('bin.colCategory') || 'Category'}</th>
+            <th>${t('bin.colCategory') || 'Register'}</th>
             <th>${t('bin.colPaymentType') || 'Type (Money In / Money Out)'}</th>
             <th class="n">${t('bin.colAmount') || 'Amount'}</th>
             <th>${t('bin.colDeleted') || 'Deleted Date'}</th>
@@ -527,7 +527,7 @@ export function Bin() {
           </h1>
           <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
             {t('bin.note') ||
-              'Deleted entries and categories stay here for 30 days before permanent removal'}
+              'Deleted entries and registers stay here for 30 days before permanent removal'}
           </p>
         </div>
 
@@ -563,7 +563,7 @@ export function Bin() {
             type="button"
             disabled={isRecovering}
             onClick={handleManualRecover}
-            title={t('bin.recoverMissing') || 'Check for Missing Categories'}
+            title={t('bin.recoverMissing') || 'Check for Missing Registers'}
             className="apple-press flex h-9 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 text-xs font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-neutral-200"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isRecovering ? 'animate-spin' : ''}`} />
@@ -667,7 +667,7 @@ export function Bin() {
                 }`}
               >
                 <Tag className="h-3.5 w-3.5" />
-                <span>{t('bin.categories') || 'Categories'} ({totalCatsCount})</span>
+                <span>{t('bin.categories') || 'Registers'} ({totalCatsCount})</span>
               </button>
               <button
                 type="button"
@@ -775,7 +775,7 @@ export function Bin() {
             <Empty
               icon="Trash2"
               title={t('bin.empty') || 'Recycle Bin is Empty'}
-              body={t('bin.emptyBody') || 'No deleted transactions or categories found'}
+              body={t('bin.emptyBody') || 'No deleted transactions or registers found'}
             />
           </div>
         ) : sortedItems.length === 0 ? (
@@ -830,7 +830,7 @@ export function Bin() {
                     className="group cursor-pointer select-none px-4 py-3.5 hover:text-[#007AFF]"
                   >
                     <div className="flex items-center gap-1.5">
-                      <span>{t('bin.colCategory') || 'Category'}</span>
+                      <span>{t('bin.colCategory') || 'Register'}</span>
                       <SortIcon field="category" />
                     </div>
                   </th>
@@ -911,7 +911,7 @@ export function Bin() {
                               {item.name}
                             </div>
                             <div className="truncate text-xs text-neutral-500">
-                              {item.nameAlt || item.note || (item.kind === 'cat' ? 'Category' : 'Entry')}
+                              {item.nameAlt || item.note || (item.kind === 'cat' ? 'Register' : 'Entry')}
                             </div>
                           </div>
                         </div>
@@ -1014,7 +1014,7 @@ export function Bin() {
                               setDeletePermanentTarget({
                                 type: item.kind,
                                 id: item.id,
-                                title: `${item.kind === 'cat' ? 'category' : 'entry'} "${item.name}"`,
+                                title: `${item.kind === 'cat' ? 'register' : 'entry'} "${item.name}"`,
                               })
                             }}
                             aria-label={t('act.delete') || 'Delete Permanently'}
@@ -1131,7 +1131,7 @@ export function Bin() {
                         setDeletePermanentTarget({
                           type: item.kind,
                           id: item.id,
-                          title: `${item.kind === 'cat' ? 'category' : 'entry'} "${item.name}"`,
+                          title: `${item.kind === 'cat' ? 'register' : 'entry'} "${item.name}"`,
                         })
                       }}
                       aria-label={t('act.delete') || 'Delete Permanently'}

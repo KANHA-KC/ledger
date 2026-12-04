@@ -39,6 +39,7 @@ import { AppleCard } from '../components/apple/AppleCard'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { EntryRow } from '../components/EntryRow'
 import { EntryActionSheet, QuickRenameModal } from '../components/EntryActionSheet'
+import { isSystemCategory } from '../components/CategoryNav'
 
 const PERIODS: PeriodKey[] = ['toDate', 'today', 'week', 'month', 'lastMonth', 'custom']
 
@@ -152,7 +153,7 @@ export function Home() {
     }
 
     // Top-level active incoming categories
-    const active = categories.filter((c) => c.direction === 'in' && !c.hidden && !c.parentId)
+    const active = categories.filter((c) => c.direction === 'in' && !c.hidden && !c.parentId && !isSystemCategory(c))
 
     // Build list of category items with current period income amount
     const items = active
@@ -360,13 +361,13 @@ export function Home() {
         {incomeCats.items.length === 0 && incomeCats.noneAmount === 0 ? (
           <div className="py-4 text-center">
             <p className="text-xs text-neutral-400">
-              {t('home.noIncomeCats') || 'No Money In categories yet'}
+              {t('home.noIncomeCats') || 'No Money In registers yet'}
             </p>
             <Link
               href="/categories?dir=in"
               className="apple-press mt-2 inline-block text-xs font-semibold text-[#007AFF] hover:underline"
             >
-              + {t('cat.new') || 'Add category'}
+              + {t('cat.new') || 'Add register'}
             </Link>
           </div>
         ) : (

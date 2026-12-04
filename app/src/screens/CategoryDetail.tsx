@@ -53,7 +53,7 @@ export function CategoryDetail() {
   }, [id, kids, live, period, q, sort, maps.parties])
 
   if (!cat) {
-    return <Empty icon="Tag" title={hi ? 'श्रेणी नहीं मिली' : 'Category not found'} />
+    return <Empty icon="Tag" title={hi ? 'रजिस्टर नहीं मिला' : 'Register not found'} />
   }
 
   const total = rows.reduce((s, t) => s + t.amount, 0)
@@ -62,7 +62,7 @@ export function CategoryDetail() {
 
   const cols = {
     date: hi ? 'तारीख' : 'Date',
-    sub: hi ? 'उप-श्रेणी' : 'Sub-category',
+    sub: hi ? 'उप-रजिस्टर' : 'Sub-register',
     party: hi ? 'पार्टी' : 'Party',
     note: hi ? 'विवरण' : 'Note',
     wallet: hi ? 'खाता' : 'Wallet',

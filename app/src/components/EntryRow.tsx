@@ -37,7 +37,7 @@ export function EntryRow({
   const w = x.accountId ? maps.accounts.get(x.accountId) : undefined
   const to = x.toAccountId ? maps.accounts.get(x.toAccountId) : undefined
   const isTransfer = x.direction === 'transfer'
-  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'Uncategorized'
+  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'No register'
   const sub = [
     showDate && formatDate(x.date, lang),
     p?.name,

@@ -1,7 +1,7 @@
 {
   "app": { "name": "रजिस्टर बुक", "tagline": "पैसा आया, पैसा गया — सब एक जगह, अपनी भाषा में।" },
-  "nav": { "home": "होम", "entries": "एंट्री", "udhaar": "उधार", "more": "और", "profile": "प्रोफ़ाइल", "add": "जोड़ें", "reports": "रिपोर्ट", "categories": "श्रेणी", "wallets": "खाते", "bin": "कचरा पेटी", "settings": "सेटिंग" },
-  "act": {
+  "nav": { "home": "होम", "entries": "एंट्री", "udhaar": "उधार", "more": "और", "profile": "प्रोफ़ाइल", "add": "जोड़ें", "reports": "रिपोर्ट", "categories": "रजिस्टर", "wallets": "खाते", "bin": "कचरा पेटी", "settings": "सेटिंग" },
+  "act": { "listen": "सुनें",
     "in": "पैसा आया", "out": "पैसा गया", "inShort": "+ पैसा आया", "outShort": "− पैसा गया",
     "save": "सेव करें", "saveChanges": "बदलाव सेव करें", "cancel": "रहने दें", "undo": "वापस लें", "edit": "बदलें", "rename": "नाम बदलें", "delete": "हटाएं", "restore": "वापस लाएं",
     "next": "आगे", "back": "पीछे", "done": "हो गया", "skip": "छोड़ें", "seeAll": "सब देखें", "filter": "छांटें",
@@ -17,7 +17,7 @@
   },
   "home": {
     "incomeCategories": "पैसा आया",
-    "noIncomeCats": "अभी तक कोई आमदनी श्रेणी नहीं है",
+    "noIncomeCats": "अभी तक कोई आमदनी रजिस्टर नहीं है",
     "wallets": "आपका पैसा", "udhaarTitle": "उधार", "toGet": "लेना है", "toGive": "देना है",
     "fromPeople": "{count, plural, =0 {किसी से नहीं} other {# लोगों से}}",
     "toPeople": "{count, plural, =0 {किसी को नहीं} other {# लोगों को}}",
@@ -35,7 +35,7 @@
     "tags": "टैग", "tagsPh": "जैसे दिवाली, दुकान 2", "onCreditIn": "पैसा अभी नहीं मिला — उधार पर बेचा", "onCreditOut": "पैसा अभी नहीं दिया — उधार पर लिया",
     "saved": "सेव हो गया", "updated": "बदल गया", "enterAmount": "पहले नंबर पैड से रकम डालें", "voiceHeard": "सुना: \"{text}\"",
     "voiceCheck": "जाँच कर सेव करें", "editTitle": "एंट्री बदलें", "history": "{count} बार बदली गई",
-    "moreCategories": "श्रेणी बदलें"
+    "moreCategories": "रजिस्टर बदलें"
   },
   "party": {
     "pick": "व्यक्ति चुनें", "new": "नया व्यक्ति", "name": "नाम", "namePh": "जैसे रमेश गुप्ता", "phone": "फ़ोन (ज़रूरी नहीं)",
@@ -47,42 +47,42 @@
   },
   "udhaar": { "title": "उधार", "toGet": "लेना है", "toGive": "देना है", "emptyGet": "किसी से पैसा लेना बाकी नहीं", "emptyGive": "किसी का पैसा देना बाकी नहीं", "giveUdhaar": "उधार दिया", "takeUdhaar": "उधार लिया", "all": "सभी लोग" },
   "entries": {
-    "title": "एंट्री", "summary": "{count} एंट्री · {total}", "searchPh": "नोट, व्यक्ति, श्रेणी खोजें",
+    "title": "एंट्री", "summary": "{count} एंट्री · {total}", "searchPh": "नोट, व्यक्ति, रजिस्टर खोजें",
     "dayIn": "आया {amount}", "dayOut": "गया {amount}", "empty": "कोई एंट्री नहीं मिली", "emptyAll": "अभी कोई एंट्री नहीं",
     "onCredit": "उधार", "transfer": "खाता बदला", "deleteConfirm": "यह एंट्री हटाएं? 30 दिन तक कचरा पेटी में रहेगी।", "deleted": "कचरा पेटी में गई",
-    "dateCol": "तारीख", "typeCol": "प्रकार", "catCol": "श्रेणी", "noteCol": "विवरण / नोट", "walletCol": "खाता", "amountCol": "रकम", "actionsCol": "कार्रवाई",
+    "dateCol": "तारीख", "typeCol": "प्रकार", "catCol": "रजिस्टर", "noteCol": "विवरण / नोट", "walletCol": "खाता", "amountCol": "रकम", "actionsCol": "कार्रवाई",
     "selectAll": "सभी चुनें", "selectedCount": "{count} चुनी गईं", "selectedTotal": "कुल: {total}",
     "bulkDelete": "हटाएं ({count})", "bulkDeleteConfirm": "{count} एंट्री कचरा पेटी में भेजें? 30 दिन तक वापस ला सकते हैं।",
     "bulkDeleted": "{count} एंट्री कचरा पेटी में भेजी गईं",
-    "changeCategory": "श्रेणी बदलें", "chooseNewCategory": "चुनी हुई एंट्री के लिए नई श्रेणी चुनें",
-    "bulkCategoryUpdated": "{count} एंट्री की श्रेणी बदली गई",
+    "changeCategory": "रजिस्टर बदलें", "chooseNewCategory": "चुनी हुई एंट्री के लिए नया रजिस्टर चुनें",
+    "bulkCategoryUpdated": "{count} एंट्री का रजिस्टर बदला गया",
     "exportSelected": "एक्सपोर्ट", "clearSelection": "रद्द करें", "allTypes": "सभी एंट्री", "allTime": "पूरा समय", "edit": "बदलें",
     "renameNote": "नाम / नोट बदलें", "renameNoteSub": "इस एंट्री का नोट या विवरण बदलें", "noteUpdated": "एंट्री का नोट अपडेट हो गया", "editFull": "पूरी एंट्री बदलें", "selectMultiple": "कई एंट्री चुनें", "actionsTitle": "कार्रवाई", "selected": "चुनी गईं", "movedToBin": "एंट्री कचरा पेटी में भेजी गई"
   },
   "filter": {
-    "title": "छांटें", "direction": "किस तरह", "both": "दोनों", "dateRange": "तारीख", "category": "श्रेणी", "wallet": "खाता", "party": "व्यक्ति",
+    "title": "छांटें", "direction": "किस तरह", "both": "दोनों", "dateRange": "तारीख", "category": "रजिस्टर", "wallet": "खाता", "party": "व्यक्ति",
     "tag": "टैग", "amount": "रकम", "min": "कम से कम ₹", "max": "ज़्यादा से ज़्यादा ₹", "credit": "सिर्फ़ उधार", "all": "सब"
   },
   "reports": {
-    "title": "रिपोर्ट", "monthly": "महीने का हिसाब", "category": "श्रेणी के हिसाब से", "in": "Money In", "out": "Money Out", "left": "बचा",
+    "title": "रिपोर्ट", "monthly": "महीने का हिसाब", "category": "रजिस्टर के हिसाब से", "in": "Money In", "out": "Money Out", "left": "बचा",
     "share": "भेजें", "pdf": "PDF", "excel": "Excel", "openingTitle": "शुरुआती बैलेंस", "shareText": "{business} — {period}: Money In {in}, Money Out {out}, बचा {left}",
-    "lockedNote": "मुफ़्त प्लान में पिछले 3 महीने दिखते हैं। एक्सपोर्ट और पूरा हिसाब Basic में (ट्रायल चालू है)।", "category_col": "श्रेणी", "amount_col": "रकम", "share_col": "हिस्सा", "entries_col": "एंट्री",
+    "lockedNote": "मुफ़्त प्लान में पिछले 3 महीने दिखते हैं। एक्सपोर्ट और पूरा हिसाब Basic में (ट्रायल चालू है)।", "category_col": "रजिस्टर", "amount_col": "रकम", "share_col": "हिस्सा", "entries_col": "एंट्री",
     "date_col": "तारीख", "type_col": "किस तरह", "wallet_col": "खाता", "party_col": "व्यक्ति", "note_col": "नोट", "debit": "Money Out", "credit": "Money In", "account": "Account"
   },
   "cat": {
-    "title": "श्रेणी", "searchPh": "श्रेणी खोजें…", "in": "पैसा आया", "out": "पैसा गया", "new": "नई श्रेणी", "name": "नाम", "icon": "चित्र", "color": "रंग",
+    "title": "रजिस्टर", "searchPh": "रजिस्टर खोजें…", "in": "पैसा आया", "out": "पैसा गया", "new": "नया रजिस्टर", "name": "नाम", "icon": "चित्र", "color": "रंग",
     "parent": "किसके अंदर (ज़रूरी नहीं)", "none": "कोई नहीं", "hide": "छुपाएं", "show": "दिखाएं", "hidden": "छुपी हुई", "merge": "इसमें मिलाएं…", "mergeConfirm": "{from} की सब एंट्री {to} में डाल दें?",
-    "mergeDone": "मिला दिया", "special": "उधार", "delete": "श्रेणी हटाएं",
+    "mergeDone": "मिला दिया", "special": "उधार", "delete": "रजिस्टर हटाएं",
     "deleteConfirm": "क्या आप वाकई \"{name}\" को हटाना चाहते हैं? यह कचरा पेटी में 30 दिनों के लिए जाएगी।",
-    "deleteWithDataTitle": "श्रेणी बदलें और हटाएं",
+    "deleteWithDataTitle": "रजिस्टर बदलें और हटाएं",
     "hasDataWarning": "\"{name}\" में {count} एंट्री हैं।",
-    "switchInstructions": "इस श्रेणी को हटाने के लिए, कृपया इन एंट्री को किसी अन्य श्रेणी में बदलें:",
-    "noOtherCategories": "एंट्री बदलने के लिए कोई अन्य श्रेणी उपलब्ध नहीं है। कृपया पहले एक नई श्रेणी बनाएं।",
-    "switchAndDelete": "बदलें और श्रेणी हटाएं",
-    "deleteDone": "श्रेणी कचरा पेटी में भेजी गई",
-    "movedToBin": "श्रेणी कचरा पेटी में भेजी गई",
-    "restored": "श्रेणी वापस ला दी गई",
-    "permanentDeleted": "श्रेणी हमेशा के लिए हटा दी गई",
+    "switchInstructions": "इस रजिस्टर को हटाने के लिए, कृपया इन एंट्री को किसी अन्य रजिस्टर में बदलें:",
+    "noOtherCategories": "एंट्री बदलने के लिए कोई अन्य रजिस्टर उपलब्ध नहीं है। कृपया पहले एक नया रजिस्टर बनाएं।",
+    "switchAndDelete": "बदलें और रजिस्टर हटाएं",
+    "deleteDone": "रजिस्टर कचरा पेटी में भेजा गया",
+    "movedToBin": "रजिस्टर कचरा पेटी में भेजा गया",
+    "restored": "रजिस्टर वापस ला दिया गया",
+    "permanentDeleted": "रजिस्टर हमेशा के लिए हटा दिया गया",
     "switchAndDeleted": "एंट्री \"{target}\" में बदल दी गईं और \"{name}\" को कचरा पेटी में भेज दिया गया"
   },
   "wallet": {
@@ -109,18 +109,18 @@
     "shortcuts": "कीबोर्ड: I = पैसा आया, O = पैसा गया, / = खोजें"
   },
   "bin": {
-    "title": "कचरा पेटी (Recycle Bin)", "note": "हटाए गए लेनदेन और श्रेणियां स्थायी रूप से हटने से पहले 30 दिन यहाँ रहते हैं",
-    "empty": "कचरा पेटी खाली है", "emptyBody": "कोई हटाए गए लेनदेन या श्रेणी नहीं मिले",
+    "title": "कचरा पेटी (Recycle Bin)", "note": "हटाए गए लेनदेन और रजिस्टर स्थायी रूप से हटने से पहले 30 दिन यहाँ रहते हैं",
+    "empty": "कचरा पेटी खाली है", "emptyBody": "कोई हटाए गए लेनदेन या रजिस्टर नहीं मिले",
     "daysLeft": "{days} दिन बाकी",
     "emptyBin": "कचरा पेटी खाली करें", "emptyBinConfirm": "क्या आप कचरा पेटी की सभी चीजें हमेशा के लिए हटाना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।",
-    "emptied": "कचरा पेटी खाली कर दी गई", "all": "सभी", "transactions": "लेनदेन", "categories": "श्रेणियां", "deleteForever": "हमेशा के लिए हटाएं",
-    "recoverMissing": "लापता खोजें", "recoverDone": "लापता {count} श्रेणी कचरा पेटी में वापस लाई गई", "noNewRecovered": "कोई अन्य लापता श्रेणी नहीं मिली",
-    "entryPermanentlyDeleted": "एंट्री हमेशा के लिए हटा दी गई", "categoryPermanentlyDeleted": "श्रेणी हमेशा के लिए हटा दी गई",
+    "emptied": "कचरा पेटी खाली कर दी गई", "all": "सभी", "transactions": "लेनदेन", "categories": "रजिस्टर", "deleteForever": "हमेशा के लिए हटाएं",
+    "recoverMissing": "लापता खोजें", "recoverDone": "लापता {count} रजिस्टर कचरा पेटी में वापस लाए गए", "noNewRecovered": "कोई अन्य लापता रजिस्टर नहीं मिला",
+    "entryPermanentlyDeleted": "एंट्री हमेशा के लिए हटा दी गई", "categoryPermanentlyDeleted": "रजिस्टर हमेशा के लिए हटा दिया गया",
     "searchPh": "हटाए गए आइटम, नोट या रकम से खोजें…",
     "exportCSV": "CSV एक्सपोर्ट", "printPDF": "प्रिंट / PDF", "tableView": "तालिका दृश्य", "cardsView": "कार्ड दृश्य",
     "allTypes": "सभी प्रकार", "allDirections": "सभी (Money In / Money Out)", "allExpiry": "सभी अवधियां",
     "expiringSoon": "जल्द समाप्त होने वाले (< 7 दिन)", "safeExpiry": "7+ दिन बाकी",
-    "colItem": "नाम / विवरण", "colCategory": "श्रेणी", "colType": "श्रेणी", "colDirection": "प्रकार (Money In / Money Out)", "colPaymentType": "प्रकार (Money In / Money Out)", "colAmount": "रकम",
+    "colItem": "नाम / विवरण", "colCategory": "रजिस्टर", "colType": "रजिस्टर", "colDirection": "प्रकार (Money In / Money Out)", "colPaymentType": "प्रकार (Money In / Money Out)", "colAmount": "रकम",
     "colDeleted": "हटाने की तारीख", "colExpires": "अवधि शेष", "colActions": "क्रियाएं",
     "selectedCount": "{count} चुने गए", "restoreSelected": "चुने हुए वापस लाएं", "deleteSelected": "हमेशा के लिए हटाएं",
     "bulkDeleteConfirm": "क्या आप चुने हुए {count} आइटम हमेशा के लिए हटाना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।",
@@ -147,5 +147,5 @@
     "schedule": "गूगल ड्राइव ऑटो बैकअप शेड्यूल",
     "success": "बैकअप पूरा हुआ! आपके फ़ोन और क्लाउड में सुरक्षित।"
   },
-  "misc": { "you": "आप", "noCategory": "बिना श्रेणी", "all": "सब", "paise": "रकम", "loading": "लोड हो रहा है…" }
+  "misc": { "you": "आप", "noCategory": "बिना रजिस्टर", "all": "सब", "paise": "रकम", "loading": "लोड हो रहा है…" }
 }

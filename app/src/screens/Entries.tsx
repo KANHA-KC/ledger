@@ -34,6 +34,7 @@ import { saveTxn, softDelete, undelete } from '../db/ledger'
 import type { Txn } from '../db/types'
 import { EntryRow } from '../components/EntryRow'
 import { EntryActionSheet, QuickRenameModal } from '../components/EntryActionSheet'
+import { isSystemCategory } from '../components/CategoryNav'
 
 type SortField = 'date' | 'category' | 'note' | 'amount'
 type SortDir = 'asc' | 'desc'
@@ -353,7 +354,7 @@ export function Entries() {
               inputRef={searchRef}
               value={f.q ?? ''}
               onChange={(q) => setF({ ...f, q: q || undefined })}
-              placeholder={t('entries.searchPh') || 'Search note, person, category...'}
+              placeholder={t('entries.searchPh') || 'Search note, person, register...'}
             />
           </div>
 
@@ -643,7 +644,7 @@ export function Entries() {
                       onClick={() => handleSort('category')}
                       className="group flex items-center text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:text-neutral-900 dark:hover:text-white"
                     >
-                      <span>{t('entries.catCol') || 'Category'}</span>
+                      <span>{t('entries.catCol') || 'Register'}</span>
                       {renderSortIndicator('category')}
                     </button>
                   </th>
@@ -686,7 +687,7 @@ export function Entries() {
                   const w = x.accountId ? maps.accounts.get(x.accountId) : undefined
                   const to = x.toAccountId ? maps.accounts.get(x.toAccountId) : undefined
                   const isTransfer = x.direction === 'transfer'
-                  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'Uncategorized'
+                  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'No register'
                   const editHref = isTransfer ? `/entries` : `/add/${x.direction}?edit=${x.id}`
 
                   return (
@@ -859,7 +860,7 @@ export function Entries() {
             className="apple-press flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200"
           >
             <FolderInput className="h-3.5 w-3.5 text-[#007AFF]" />
-            <span className="hidden sm:inline">{t('entries.changeCategory') || 'Change Category'}</span>
+            <span className="hidden sm:inline">{t('entries.changeCategory') || 'Change Register'}</span>
           </button>
 
           {/* Export Selected to CSV */}
@@ -1074,13 +1075,13 @@ function BulkCategorySheet({
 }) {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<'in' | 'out'>('out')
-  const availableCategories = categories.filter((c) => !c.deletedAt && c.direction === activeTab)
+  const availableCategories = categories.filter((c) => !c.deletedAt && !c.hidden && !isSystemCategory(c) && c.direction === activeTab)
 
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={t('entries.chooseNewCategory') || 'Choose category for selected entries'}
+      title={t('entries.chooseNewCategory') || 'Choose register for selected entries'}
     >
       <div className="space-y-4">
         {/* Direction Switch */}
@@ -1167,7 +1168,7 @@ function FilterSheet({
     p,
     r: periodRange(p),
   }))
-  const parents = ctx.categories.filter((c) => !c.parentId && (!f.dir || c.direction === f.dir))
+  const parents = ctx.categories.filter((c) => !c.parentId && !c.hidden && !isSystemCategory(c) && (!f.dir || c.direction === f.dir))
 
   return (
     <Sheet
@@ -1238,7 +1239,7 @@ function FilterSheet({
           </div>
         </Field>
 
-        <Field label={t('filter.category') || 'Categories'}>
+        <Field label={t('filter.category') || 'Registers'}>
           <div className="flex flex-wrap gap-2">
             {parents
               .flatMap((c) => [c, ...ctx.categories.filter((k) => k.parentId === c.id)])

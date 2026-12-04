@@ -1,5 +1,6 @@
 'use client'
 
+import { useMemo } from 'react'
 import {
   useRouter as useNextRouter,
   useSearchParams as useNextSearchParams,
@@ -28,8 +29,11 @@ export function useSearchParams(): [URLSearchParams, (params: URLSearchParams) =
     router.push(`${pathname}${qs ? `?${qs}` : ''}`)
   }
 
-  // Next.js searchParams can be read-only URLSearchParams
-  const params = new URLSearchParams(sp ? sp.toString() : '')
+  // Next.js searchParams can be read-only, so copy them. Only make a new copy when the URL
+  // actually changes: effects that depend on it would otherwise run on every render and
+  // undo the user's clicks (e.g. the Money Out tab snapping back to Money In).
+  const qs = sp ? sp.toString() : ''
+  const params = useMemo(() => new URLSearchParams(qs), [qs])
   return [params, setSearchParams]
 }
 

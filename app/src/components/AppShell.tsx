@@ -94,6 +94,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     force((n) => n + 1)
   }, [])
 
+  // High contrast goes on <html>: see the .hc rule in globals.css.
+  useEffect(() => {
+    document.documentElement.classList.toggle('hc', hc)
+  }, [hc])
+
+  // The Profile page lives under the router, so it reports Numerals / High Contrast changes by event.
+  useEffect(() => {
+    const h = (e: Event) => onSettings((e as CustomEvent).detail)
+    window.addEventListener('registerbook_settings', h)
+    return () => window.removeEventListener('registerbook_settings', h)
+  }, [onSettings])
+
   if (business === undefined) {
     return (
       <BrandLoader />
@@ -112,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className={hc ? 'hc h-full' : 'h-full'} key={`${i18n.language}-${renderKey}`}>
+    <div className="h-full" key={`${i18n.language}-${renderKey}`}>
       {locked && (
         <Lock
           businessName={business.name}

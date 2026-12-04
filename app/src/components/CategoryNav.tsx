@@ -101,7 +101,7 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <nav aria-label={lang === 'hi' ? 'श्रेणियाँ' : 'Categories'} className="flex flex-col gap-0.5">
+    <nav aria-label={lang === 'hi' ? 'रजिस्टर' : 'Registers'} className="flex flex-col gap-0.5">
       {groups.map((g) => (
         <div key={g.dir} className="mb-3">
           <div className="mb-1 flex items-center gap-1.5 px-2 text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">
@@ -115,7 +115,7 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
               className="apple-press flex h-9 items-center gap-2.5 rounded-xl pl-3 pr-2 text-sm font-medium text-[#007AFF] hover:bg-neutral-100 dark:text-[#0A84FF] dark:hover:bg-[#2C2C2E]"
             >
               <Plus className="h-4 w-4 shrink-0" />
-              {lang === 'hi' ? 'श्रेणी जोड़ें' : 'Add category'}
+              {lang === 'hi' ? 'रजिस्टर जोड़ें' : 'Add register'}
             </Link>
           )}
           {g.items.map(({ cat, kids }) => (

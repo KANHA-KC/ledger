@@ -136,7 +136,7 @@ export function AddEntry() {
     }
     const c = cid ? maps.cats.get(cid) : undefined
     if (!c) {
-      setErr(hi ? 'श्रेणी चुनें' : 'Pick a category')
+      setErr(hi ? 'रजिस्टर चुनें' : 'Pick a register')
       return
     }
     const fl = fieldsFor(c, maps.cats)
@@ -291,7 +291,7 @@ export function AddEntry() {
       {/* Pick Category Header */}
       <div className="mb-2.5 flex items-center justify-between px-1">
         <h2 className="apple-headline text-neutral-900 dark:text-white">
-          {t('add.pickCategory') || 'Select Category'}
+          {t('add.pickCategory') || 'Select Register'}
         </h2>
         <button
           type="button"

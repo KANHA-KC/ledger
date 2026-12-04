@@ -60,8 +60,8 @@ export function FieldsEditor({
       {value.length === 0 && (
         <p className="rounded-xl bg-neutral-100/70 p-3 text-xs text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
           {hi
-            ? 'इस श्रेणी की एंट्री में और क्या भरना है? जैसे खसरा नं., रकबा, ग्राम, फ़ोटो या पंचनामा PDF।'
-            : 'What else should an entry in this category ask for? e.g. Khasra no., area, village, a site photo or a PDF.'}
+            ? 'इस रजिस्टर की एंट्री में और क्या भरना है? जैसे खसरा नं., रकबा, ग्राम, फ़ोटो या पंचनामा PDF।'
+            : 'What else should an entry in this register ask for? e.g. Khasra no., area, village, a site photo or a PDF.'}
         </p>
       )}
 

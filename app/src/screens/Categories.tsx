@@ -34,12 +34,20 @@ export function Categories() {
     if (d === 'in' || d === 'out') {
       setDir(d)
     }
-    if (sp?.get('add') === '1') setEdit('new') // opened from "Add category" in the menu
+    if (sp?.get('add') === '1') setEdit('new') // opened from "Add register" in the menu
     const editId = sp?.get('edit') // opened from "Add or change fields" in the entry form
     const target = editId ? categories.find((c) => c.id === editId) : undefined
     if (target) {
       setDir(target.direction)
       setEdit(target)
+    }
+    // Drop ?add / ?edit once handled, so the sheet doesn't reopen later (e.g. after adding a category).
+    if (sp?.get('add') || target) {
+      const next = new URLSearchParams(sp.toString())
+      next.delete('add')
+      next.delete('edit')
+      const q = next.toString()
+      window.history.replaceState(null, '', `${window.location.pathname}${q ? `?${q}` : ''}`)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp, categories.length])
@@ -104,7 +112,7 @@ export function Categories() {
       })
     } catch (err) {
       console.error(err)
-      toast({ text: 'Error moving category to bin', tone: 'info' })
+      toast({ text: 'Error moving register to bin', tone: 'info' })
     }
   }
 
@@ -136,7 +144,7 @@ export function Categories() {
       })
     } catch (err) {
       console.error(err)
-      toast({ text: 'Error moving category to bin', tone: 'info' })
+      toast({ text: 'Error moving register to bin', tone: 'info' })
     } finally {
       setIsProcessing(false)
     }
@@ -148,7 +156,7 @@ export function Categories() {
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h1 className="apple-large-title text-neutral-900 dark:text-white">
-            {t('cat.title') || 'Categories'}
+            {t('cat.title') || 'Registers'}
           </h1>
           <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Organize your Money In and Money Out categories</p>
         </div>
@@ -159,7 +167,7 @@ export function Categories() {
             className="apple-press flex h-9 items-center gap-1.5 rounded-full bg-[#007AFF] px-3.5 text-xs font-bold text-white shadow-sm hover:bg-[#0071E3]"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>{t('cat.new') || 'New Category'}</span>
+            <span>{t('cat.new') || 'New Register'}</span>
           </button>
         </div>
       </div>
@@ -171,7 +179,7 @@ export function Categories() {
           <TranslitInput
             value={search}
             onChange={setSearch}
-            placeholder={t('cat.searchPh') || 'Search categories…'}
+            placeholder={t('cat.searchPh') || 'Search registers…'}
           />
         </div>
 
@@ -201,10 +209,10 @@ export function Categories() {
                 <Search className="h-6 w-6 stroke-[1.75]" />
               </div>
               <h3 className="apple-headline text-neutral-800 dark:text-neutral-200">
-                {t('cat.noResults') || 'No categories found'}
+                {t('cat.noResults') || 'No registers found'}
               </h3>
               <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                {search ? `No category matching "${search}" in ${dir === 'in' ? 'Money In' : 'Money Out'}` : 'No categories in this section yet'}
+                {search ? `No category matching "${search}" in ${dir === 'in' ? 'Money In' : 'Money Out'}` : 'No registers in this section yet'}
               </p>
               {!search && (
                 <button
@@ -336,7 +344,7 @@ export function Categories() {
             await softDeleteCategory(from.id)
             setEdit(null)
             toast({
-              text: t('cat.mergeDone') || 'Categories merged successfully',
+              text: t('cat.mergeDone') || 'Registers merged successfully',
               tone: 'ok',
               undo: () => undeleteCategory(from.id),
             })
@@ -371,7 +379,7 @@ export function Categories() {
               setSelectedSwitchCat(null)
             }
           }}
-          title={t('cat.deleteWithDataTitle') || 'Switch Category & Delete'}
+          title={t('cat.deleteWithDataTitle') || 'Switch Register & Delete'}
           footer={
             <div className="grid grid-cols-2 gap-2.5">
               <Btn
@@ -415,7 +423,7 @@ export function Categories() {
                   </h3>
                   <p className="mt-1 text-xs text-amber-800/90 dark:text-amber-300/90">
                     {t('cat.switchInstructions') ||
-                      'To delete this category, please select another category to move these entries to:'}
+                      'To delete this register, please select another register to move these entries to:'}
                   </p>
                 </div>
               </div>
@@ -436,7 +444,7 @@ export function Categories() {
                   return (
                     <p className="py-4 text-center text-sm text-neutral-500">
                       {t('cat.noOtherCategories') ||
-                        'No other categories available. Please create another category first.'}
+                        'No other registers available. Please create another register first.'}
                     </p>
                   )
                 }
@@ -559,7 +567,7 @@ function CategoryEditor({
     <Sheet
       open
       onClose={onClose}
-      title={cat ? nm(cat) : t('cat.new') || 'New Category'}
+      title={cat ? nm(cat) : t('cat.new') || 'New Register'}
       widthCls="md:w-[560px]"
       footer={
         <div className="grid grid-cols-2 gap-2.5">
@@ -583,7 +591,7 @@ function CategoryEditor({
           <CatIcon icon={icon} color={color} size="lg" />
         </div>
 
-        <Field label={t('cat.name') || 'Category Name'}>
+        <Field label={t('cat.name') || 'Register Name'}>
           <TranslitInput value={name} onChange={setName} autoFocus={!cat} />
         </Field>
 
@@ -606,10 +614,10 @@ function CategoryEditor({
           </div>
         </Field>
 
-        <Field label={t('cat.parent') || 'Parent Category (Optional)'}>
+        <Field label={t('cat.parent') || 'Parent Register (Optional)'}>
           <div className="flex flex-wrap gap-1.5">
             <Chip active={!parentId} onClick={() => setParentId(null)}>
-              {t('cat.none') || 'None (Main Category)'}
+              {t('cat.none') || 'None (Main Register)'}
             </Chip>
             {parents.map((p) => (
               <Chip
@@ -631,8 +639,8 @@ function CategoryEditor({
             </div>
             <p className="text-xs text-neutral-500">
               {i18n.language === 'hi'
-                ? 'हर एंट्री में ये फ़ील्ड भी पूछे जाएँगे और श्रेणी की टेबल में कॉलम बनेंगे। उप-श्रेणियों में भी दिखेंगे।'
-                : 'Every entry in this category also asks for these, and they become columns in its table. Sub-categories get them too.'}
+                ? 'हर एंट्री में ये फ़ील्ड भी पूछे जाएँगे और रजिस्टर की टेबल में कॉलम बनेंगे। उप-रजिस्टरों में भी दिखेंगे।'
+                : 'Every entry in this register also asks for these, and they become columns in its table. Sub-registers get them too.'}
             </p>
           </div>
           <FieldsEditor value={fields} onChange={setFields} hi={i18n.language === 'hi'} />
@@ -645,7 +653,7 @@ function CategoryEditor({
               className="apple-press text-xs font-semibold text-[#007AFF] hover:underline"
               onClick={() => setShowMerge(!showMerge)}
             >
-              ⇄ {t('cat.merge') || 'Merge with another category'}
+              ⇄ {t('cat.merge') || 'Merge with another register'}
             </button>
             {showMerge && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -670,7 +678,7 @@ function CategoryEditor({
               }}
             >
               <Trash2 className="h-4 w-4" />
-              <span>{t('cat.delete') || 'Delete category'}</span>
+              <span>{t('cat.delete') || 'Delete register'}</span>
             </button>
           </div>
         )}

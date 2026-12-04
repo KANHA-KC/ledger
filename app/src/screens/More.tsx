@@ -99,7 +99,7 @@ export function More({
   const links = [
     { to: '/entries', icon: BookOpen, label: t('nav.entries') || 'Entries', bg: 'bg-[#007AFF]' },
     { to: '/reports', icon: BarChart3, label: t('nav.reports') || 'Reports', bg: 'bg-[#007AFF]' },
-    { to: '/categories', icon: Tags, label: t('nav.categories') || 'Categories', bg: 'bg-[#007AFF]' },
+    { to: '/categories', icon: Tags, label: t('nav.categories') || 'Registers', bg: 'bg-[#007AFF]' },
   ]
 
   return (
@@ -467,7 +467,7 @@ export function More({
           </div>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             {t('more.resetConfirm') ||
-              'This will permanently erase all business ledgers, transactions, and categories from this device. Type DELETE to confirm.'}
+              'This will permanently erase all business ledgers, transactions, and registers from this device. Type DELETE to confirm.'}
           </p>
           <input
             className={`${inputCls} text-center font-bold tracking-widest`}

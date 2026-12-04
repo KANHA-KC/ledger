@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,13 @@ export function AppleTabBar() {
   const { t } = useTranslation()
   const { business } = useData()
   const [showAddMenu, setShowAddMenu] = useState(false)
+  // Escape closes the quick-add sheet, like the other sheets.
+  useEffect(() => {
+    if (!showAddMenu) return
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && setShowAddMenu(false)
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [showAddMenu])
 
   const businessName = business?.name || 'RegisterBook'
   const avatarInitial = businessName.trim() ? businessName.trim().charAt(0).toUpperCase() : 'H'
@@ -58,7 +65,7 @@ export function AppleTabBar() {
     { href: '/', label: t('nav.home') || 'Home', icon: Home, match: (p: string) => p === '/' },
     { href: '/entries', label: t('nav.entries') || 'Entries', icon: BookOpen, match: (p: string) => p.startsWith('/entries') },
     { href: '/reports', label: t('nav.reports') || 'Reports', icon: BarChart3, match: (p: string) => p.startsWith('/reports') },
-    { href: '/categories', label: t('nav.categories') || 'Categories', icon: Tags, match: (p: string) => p.startsWith('/categories') },
+    { href: '/categories', label: t('nav.categories') || 'Registers', icon: Tags, match: (p: string) => p.startsWith('/categories') },
   ]
 
   return (
@@ -111,7 +118,7 @@ export function AppleTabBar() {
           })}
 
           <div className="mb-1 mt-5 flex items-center justify-between px-2 text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">
-            <span>{t('nav.categories') || 'Categories'}</span>
+            <span>{t('nav.categories') || 'Registers'}</span>
             <Link href="/categories" className="text-[#007AFF] dark:text-[#0A84FF]">Edit</Link>
           </div>
           <CategoryNav />

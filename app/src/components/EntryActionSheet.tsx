@@ -59,7 +59,7 @@ export function EntryActionSheet({
   const w = txn.accountId ? maps.accounts.get(txn.accountId) : undefined
   const to = txn.toAccountId ? maps.accounts.get(txn.toAccountId) : undefined
   const isTransfer = txn.direction === 'transfer'
-  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'Uncategorized'
+  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'No register'
   const sub = [
     formatDate(txn.date, lang),
     p?.name,
@@ -181,7 +181,7 @@ export function EntryActionSheet({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-neutral-900 dark:text-white">
-                  {t('entries.changeCategory') || 'Change Category'}
+                  {t('entries.changeCategory') || 'Change Register'}
                 </div>
                 <div className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
                   Move to a different category
