@@ -57,6 +57,18 @@ export interface Account {
 /** Special categories move money to/from a party's udhaar instead of income/expense. */
 export type CategorySpecial = 'udhaar_diya' | 'udhaar_mila' | 'udhaar_liya' | 'udhaar_chukaya'
 
+/** Extra input a category's entry form asks for (set up in Categories → edit). */
+export type FieldType = 'text' | 'number' | 'date' | 'select' | 'photo' | 'file'
+
+export interface CustomField {
+  id: string
+  label: string
+  type: FieldType
+  options?: string[] // select only
+  required?: boolean
+  placeholder?: string
+}
+
 export interface Category {
   id: string
   businessId: string
@@ -71,6 +83,7 @@ export interface Category {
   isDefault: boolean
   hidden?: boolean
   special?: CategorySpecial
+  fields?: CustomField[]
   sort: number
   updatedAt?: string
   deletedAt?: string | null
@@ -118,6 +131,8 @@ export interface Txn {
   note: string
   tags: string[]
   photoId?: string | null
+  /** Values of the category's custom fields, by field id. Photo / file fields hold a photo id. */
+  extra?: Record<string, string>
   createdBy: string
   updatedBy?: string
   createdAt: string
@@ -146,6 +161,7 @@ export interface Photo {
   orgId?: string
   businessId?: string
   blob: Blob
+  name?: string // original file name (PDFs and other documents)
   serverPath?: string
   createdAt: string
 }

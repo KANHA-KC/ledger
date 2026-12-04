@@ -12,6 +12,7 @@ import { formatDate, money, periodRange, type PeriodKey } from '../lib/format'
 import { CatIcon, Empty, cx, inputCls } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import type { Txn } from '../db/types'
+import { fieldsFor, isAttachment } from '../components/CustomFields'
 
 type SortKey = 'date' | 'amount'
 
@@ -28,6 +29,9 @@ export function CategoryDetail() {
   const parent = cat?.parentId ? maps.cats.get(cat.parentId) : undefined
   const kids = useMemo(() => categories.filter((c) => c.parentId === id), [categories, id])
   const hasKids = kids.length > 0
+  const fields = useMemo(() => fieldsFor(cat, maps.cats), [cat, maps.cats])
+  const textFields = fields.filter((f) => !isAttachment(f))
+  const fileFields = fields.filter(isAttachment)
 
   const rows = useMemo(() => {
     const ids = new Set([id, ...kids.map((k) => k.id)])
@@ -38,7 +42,7 @@ export function CategoryDetail() {
       if (t.date < r.from || t.date > r.to) return false
       if (!needle) return true
       const p = t.partyId ? maps.parties.get(t.partyId) : undefined
-      return [t.note, p?.name, p?.nameAlt, String(t.amount / 100)].some((s) => s && s.toLowerCase().includes(needle))
+      return [t.note, p?.name, p?.nameAlt, String(t.amount / 100), ...Object.values(t.extra ?? {})].some((s) => s && s.toLowerCase().includes(needle))
     })
     const dir = sort.desc ? -1 : 1
     return list.sort((a, b) =>
@@ -71,9 +75,17 @@ export function CategoryDetail() {
 
   const exportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
-    const head = [cols.date, ...(hasKids ? [cols.sub] : []), cols.party, cols.note, cols.wallet, cols.amount]
+    const head = [cols.date, ...(hasKids ? [cols.sub] : []), cols.party, ...textFields.map((f) => f.label), cols.note, cols.wallet, cols.amount]
     const body = rows.map((t) =>
-      [t.date, ...(hasKids ? [subOf(t)] : []), partyOf(t), t.note, walletOf(t), (t.amount / 100).toFixed(2)].map(esc).join(',')
+      [
+        t.date,
+        ...(hasKids ? [subOf(t)] : []),
+        partyOf(t),
+        ...textFields.map((f) => t.extra?.[f.id] ?? ''),
+        t.note,
+        walletOf(t),
+        (t.amount / 100).toFixed(2),
+      ].map(esc).join(',')
     )
     const blob = new Blob(['﻿' + [head.map(esc).join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
@@ -176,9 +188,13 @@ export function CategoryDetail() {
                   <th className="px-3 py-2.5 sm:px-4">{sortBtn('date', cols.date)}</th>
                   {hasKids && <th className="px-3 py-2.5 font-semibold">{cols.sub}</th>}
                   <th className="px-3 py-2.5 font-semibold">{cols.party}</th>
+                  {textFields.map((f) => (
+                    <th key={f.id} className="whitespace-nowrap px-3 py-2.5 font-semibold">{f.label}</th>
+                  ))}
                   <th className="px-3 py-2.5 font-semibold">{cols.note}</th>
                   <th className="hidden px-3 py-2.5 font-semibold sm:table-cell">{cols.wallet}</th>
                   <th className="px-4 py-2.5 text-right">{sortBtn('amount', cols.amount, true)}</th>
+                  {(fileFields.length > 0 || rows.some((r) => r.photoId)) && <th className="px-3 py-2.5 font-semibold">📎</th>}
                 </tr>
               </thead>
               <tbody>
@@ -191,21 +207,33 @@ export function CategoryDetail() {
                     <td className="whitespace-nowrap px-3 py-2.5 text-neutral-600 sm:px-4 dark:text-neutral-300">{formatDate(t.date, lang)}</td>
                     {hasKids && <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-200">{subOf(t)}</td>}
                     <td className="px-3 py-2.5 font-medium text-neutral-900 dark:text-white">{partyOf(t) || '—'}</td>
+                    {textFields.map((f) => (
+                      <td key={f.id} className="whitespace-nowrap px-3 py-2.5 text-neutral-700 dark:text-neutral-200">{t.extra?.[f.id] || '—'}</td>
+                    ))}
                     <td className="max-w-[110px] truncate px-3 sm:max-w-[240px] py-2.5 text-neutral-600 dark:text-neutral-300" title={t.note}>
                       {t.note || '—'}
                     </td>
                     <td className="hidden whitespace-nowrap px-3 py-2.5 text-neutral-600 dark:text-neutral-300 sm:table-cell">{walletOf(t) || '—'}</td>
                     <td className={cx('tabular-numbers whitespace-nowrap px-4 py-2.5 text-right font-semibold', tone)}>{money(t.amount)}</td>
+                    {(fileFields.length > 0 || rows.some((r) => r.photoId)) && (
+                      <td className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold">
+                        {(() => {
+                          const n = fileFields.filter((f) => t.extra?.[f.id]).length + (t.photoId ? 1 : 0)
+                          return n ? <span className="text-[#1C7430] dark:text-[#30D158]">✓ {n}</span> : <span className="text-[#B45309]">{hi ? 'बाकी' : 'Pending'}</span>
+                        })()}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="border-t border-black/[0.08] bg-neutral-50 font-bold dark:border-white/[0.1] dark:bg-[#2C2C2E]/60">
-                  <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-200 sm:px-4" colSpan={hasKids ? 4 : 3}>
+                  <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-200 sm:px-4" colSpan={(hasKids ? 4 : 3) + textFields.length}>
                     {hi ? 'कुल' : 'Total'} · {rows.length}
                   </td>
                   <td className="hidden sm:table-cell" />
                   <td className={cx('tabular-numbers whitespace-nowrap px-4 py-2.5 text-right', tone)}>{money(total)}</td>
+                  {(fileFields.length > 0 || rows.some((r) => r.photoId)) && <td />}
                 </tr>
               </tfoot>
             </table>

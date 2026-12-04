@@ -121,7 +121,7 @@ function categoryToServer(c: Category) {
   return {
     id: c.id, direction: c.direction, name_en: c.name_en, name_hi: c.name_hi, icon: c.icon, color: c.color,
     parent_id: c.parentId ?? null, is_default: !!c.isDefault, sort: c.sort ?? 0, hidden: !!c.hidden,
-    special: c.special ?? null, key: c.key ?? null,
+    special: c.special ?? null, key: c.key ?? null, fields: c.fields ?? [],
     deleted_at: iso(c.deletedAt), updated_at: c.updatedAt ?? new Date(0).toISOString(),
   }
 }
@@ -137,7 +137,7 @@ function txnToServer(t: Txn) {
     category_id: t.categoryId ?? null, account_id: t.accountId ?? null, to_account_id: t.toAccountId ?? null,
     party_id: t.partyId ?? null, on_credit: !!t.onCredit, note: t.note ?? '', tags: t.tags ?? [],
     photo_id: t.photoId && UUID_RE.test(t.photoId) ? t.photoId : null, created_by: t.createdBy ?? '',
-    created_at: t.createdAt, deleted_at: iso(t.deletedAt), updated_at: t.updatedAt,
+    extra: t.extra ?? {}, created_at: t.createdAt, deleted_at: iso(t.deletedAt), updated_at: t.updatedAt,
   }
 }
 function businessToServer(b: Business) {
@@ -273,6 +273,7 @@ export async function pullUpdates(businessId: string): Promise<number> {
       id: c.id, businessId: c.business_id, orgId: c.org_id, parentId: c.parent_id, direction: c.direction,
       key: c.key ?? undefined, name_en: c.name_en, name_hi: c.name_hi, icon: c.icon, color: c.color,
       isDefault: !!c.is_default, hidden: !!c.hidden, special: c.special ?? undefined, sort: c.sort ?? 0,
+      fields: Array.isArray(c.fields) ? c.fields : local?.fields,
       deletedAt: c.deleted_at, serverVersion: c.server_version, updatedAt: c.updated_at,
     })
     applied++
@@ -300,6 +301,7 @@ export async function pullUpdates(businessId: string): Promise<number> {
         id: t.id, businessId: t.business_id, orgId: t.org_id, date: t.date, amount: Number(t.amount),
         direction: t.direction, categoryId: t.category_id, accountId: t.account_id, toAccountId: t.to_account_id,
         partyId: t.party_id, onCredit: !!t.on_credit, note: t.note || '', tags: t.tags || [],
+        extra: t.extra && typeof t.extra === 'object' ? t.extra : local?.extra,
         photoId: local?.photoId ?? t.photo_id, createdBy: t.created_by || '', createdAt: t.created_at,
         updatedAt: t.updated_at, deletedAt: t.deleted_at, syncStatus: 'synced', serverVersion: t.server_version,
         history: local?.history ?? [],

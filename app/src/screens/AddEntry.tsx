@@ -4,33 +4,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams, useNavigate } from '../lib/navigation'
 import { useTranslation } from 'react-i18next'
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   ChevronLeft,
   Mic,
-  Camera,
   Trash2,
-  Calendar,
-  Wallet,
-  User,
-  Paperclip,
   Check,
-  ChevronDown,
-  ChevronUp,
   Pencil,
+  Plus,
 } from 'lucide-react'
-import { db, getSetting, setSetting, uuid } from '../db/db'
+import Link from 'next/link'
+import { getSetting, setSetting, uuid } from '../db/db'
 import { saveTxn, softDelete, undelete } from '../db/ledger'
 import type { Direction, Txn } from '../db/types'
 import { undoSave, useData, useToast } from '../store'
-import { AppleNumpad } from '../components/apple/AppleNumpad'
 import { PartyPicker } from '../components/PartyPicker'
 import { TranslitInput } from '../components/TranslitInput'
-import { Btn, CatIcon, Chip, Confirm, Field, cx, inputCls } from '../components/ui'
-import { AppIcon } from '../components/AppIcon'
-import { money, todayISO, addDaysISO, formatDate, goBack } from '../lib/format'
+import { CatIcon, Confirm, cx } from '../components/ui'
+import { AttachBox, FieldInput, fieldsFor, formBoxCls, formLabelCls, isAttachment } from '../components/CustomFields'
+import { money, todayISO, addDaysISO, goBack } from '../lib/format'
 import { listen, parseVoice, speechSupported } from '../lib/voice'
-import { compressImage } from '../lib/photo'
 import { feedback, clickFeedback } from '../lib/speak'
 
 export function AddEntry() {
@@ -47,24 +39,21 @@ export function AddEntry() {
     (editing?.direction as Direction) ?? (params.dir === 'out' ? 'out' : 'in')
   )
   const [amount, setAmount] = useState(editing ? String(editing.amount / 100) : sp.get('amount') ?? '')
-  const [step, setStep] = useState<'amount' | 'category'>(
-    editing || sp.get('amount') ? 'category' : 'amount'
-  )
   const [catId, setCatId] = useState<string | null>(editing?.categoryId ?? sp.get('cat') ?? null)
-  const [details, setDetails] = useState(
-    !!editing || !!sp.get('party')
-  )
   const [note, setNote] = useState(editing?.note ?? '')
   const [partyId, setPartyId] = useState<string | null>(editing?.partyId ?? sp.get('party') ?? null)
   const [walletId, setWalletId] = useState<string | null>(editing?.accountId ?? null)
   const [date, setDate] = useState(editing?.date ?? todayISO())
   const [tags, setTags] = useState(editing?.tags.join(', ') ?? '')
   const [photoId, setPhotoId] = useState<string | null>(editing?.photoId ?? null)
+  const [extra, setExtra] = useState<Record<string, string>>(editing?.extra ?? {})
+  const [missing, setMissing] = useState<Set<string>>(new Set())
   const [err, setErr] = useState('')
   const [listening, setListening] = useState(false)
   const [heard, setHeard] = useState('')
   const [askDelete, setAskDelete] = useState(false)
   const stopRef = useRef<() => void>(() => {})
+  const amountRef = useRef<HTMLInputElement>(null)
 
   const wallets = accounts.filter((a) => ['cash', 'bank', 'upi'].includes(a.kind) && !a.hidden)
 
@@ -91,13 +80,18 @@ export function AddEntry() {
     .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.sort - b.sort)
   const cat = catId ? maps.cats.get(catId) : undefined
   const paise = Math.round(Number(amount || 0) * 100)
-  const tone = dir === 'in' ? 'in' : 'out'
+  const hi = lang === 'hi'
+  const fieldList = useMemo(() => fieldsFor(cat, maps.cats), [cat, maps.cats])
+  const setField = (id: string, v: string) => {
+    setExtra((x) => ({ ...x, [id]: v }))
+    setMissing((m) => {
+      if (!m.has(id)) return m
+      const n = new Set(m)
+      n.delete(id)
+      return n
+    })
+  }
 
-  const photoUrl = useLiveQuery(async () => {
-    if (!photoId) return null
-    const p = await db.photos.get(photoId)
-    return p ? URL.createObjectURL(p.blob) : null
-  }, [photoId])
 
   const startVoice = () => {
     if (!speechSupported()) {
@@ -124,7 +118,6 @@ export function AddEntry() {
         }
         setDir(d)
         setNote(text)
-        if (p.amount) setStep('category')
       },
       () => setListening(false)
     )
@@ -135,11 +128,23 @@ export function AddEntry() {
     const cid = overrideCat ?? catId
     if (!paise) {
       setErr(t('add.enterAmount') || 'Please enter amount')
-      setStep('amount')
+      amountRef.current?.focus()
       return
     }
     const c = cid ? maps.cats.get(cid) : undefined
-    if (!c) return
+    if (!c) {
+      setErr(hi ? 'श्रेणी चुनें' : 'Pick a category')
+      return
+    }
+    const fl = fieldsFor(c, maps.cats)
+    const need = fl.filter((f) => f.required && !(extra[f.id] ?? '').trim())
+    if (need.length) {
+      setMissing(new Set(need.map((f) => f.id)))
+      setErr((hi ? 'ये भरना ज़रूरी है: ' : 'Please fill: ') + need.map((f) => f.label).join(', '))
+      return
+    }
+    const keep = new Set(fl.map((f) => f.id))
+    const values = Object.fromEntries(Object.entries(extra).filter(([k, v]) => keep.has(k) && v.trim() !== ''))
     const now = new Date().toISOString()
     const activeWalletId = walletId || wallets[0]?.id || null
     const tx: Txn = {
@@ -158,6 +163,7 @@ export function AddEntry() {
         .map((s) => s.trim())
         .filter(Boolean),
       photoId,
+      extra: values,
       createdBy: business.ownerPhone,
       createdAt: editing?.createdAt ?? now,
       updatedAt: now,
@@ -181,7 +187,7 @@ export function AddEntry() {
     <div className="mb-4 flex items-center gap-3">
       <button
         type="button"
-        onClick={() => (step === 'category' && !editing ? setStep('amount') : goBack(nav))}
+        onClick={() => goBack(nav)}
         className="apple-press flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-800 shadow-sm dark:bg-[#2C2C2E] dark:text-white dark:border dark:border-white/10"
         aria-label="Back"
       >
@@ -217,95 +223,56 @@ export function AddEntry() {
     </div>
   )
 
+  // Amount is typed right here, on the same screen as the category grid and the form.
   const amountDisplay = (
-    <button
-      type="button"
-      onClick={() => setStep('amount')}
-      className={`apple-press mb-4 w-full rounded-2xl p-5 text-center transition-all ${
-        dir === 'in'
-          ? 'bg-emerald-500/10 hover:bg-emerald-500/15 dark:bg-emerald-500/20'
-          : 'bg-rose-500/10 hover:bg-rose-500/15 dark:bg-rose-500/20'
+    <div
+      className={`flex items-center gap-3 rounded-2xl p-4 transition-colors ${
+        dir === 'in' ? 'bg-emerald-500/10 dark:bg-emerald-500/20' : 'bg-rose-500/10 dark:bg-rose-500/20'
       }`}
     >
-      <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
-        {editing ? t('add.editTitle') || 'Edit Entry' : t('add.amount') || 'Enter Amount'}
-      </div>
-      <div
-        className={`tabular-numbers mt-1 text-5xl font-extrabold tracking-tight ${
-          dir === 'in' ? 'text-[#1C7430] dark:text-[#30D158]' : 'text-[#D70015] dark:text-[#FF453A]'
+      <label className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
+          {editing ? t('add.editTitle') || 'Edit Entry' : t('add.amount') || 'Enter Amount'}
+        </span>
+        <span
+          className={`flex items-baseline gap-1 text-4xl font-extrabold tracking-tight sm:text-5xl ${
+            dir === 'in' ? 'text-[#1C7430] dark:text-[#30D158]' : 'text-[#D70015] dark:text-[#FF453A]'
+          }`}
+        >
+          ₹
+          <input
+            ref={amountRef}
+            autoFocus={!editing && !amount}
+            inputMode="decimal"
+            enterKeyHint="next"
+            value={amount}
+            placeholder="0"
+            onChange={(e) => {
+              const v = e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1')
+              setAmount(v)
+              setErr('')
+            }}
+            className="tabular-numbers w-full min-w-0 bg-transparent outline-none placeholder:text-current placeholder:opacity-30"
+            aria-label={t('add.amount') || 'Amount'}
+          />
+        </span>
+        {paise > 0 && <span className="text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">{money(paise)}</span>}
+      </label>
+      <button
+        type="button"
+        onClick={listening ? () => stopRef.current() : startVoice}
+        className={`apple-press flex h-12 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-bold ${
+          listening
+            ? 'animate-pulse bg-[#FF3B30] text-white'
+            : 'bg-white text-neutral-800 shadow-sm dark:bg-[#1C1C1E] dark:text-white'
         }`}
+        aria-label={t('add.speak') || 'Voice entry'}
       >
-        {money(paise)}
-      </div>
-    </button>
+        <Mic className={`h-5 w-5 ${listening ? 'text-white' : 'text-[#007AFF]'}`} />
+        <span className="hidden sm:inline">{listening ? 'Listening...' : t('add.speak') || 'Voice'}</span>
+      </button>
+    </div>
   )
-
-  if (step === 'amount') {
-    return (
-      <div className="w-full space-y-4">
-        {header}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          {/* Left Column on Desktop: Amount Card & Voice Input */}
-          <div className="flex flex-col gap-4">
-            {amountDisplay}
-
-            {heard && (
-              <p className="w-full rounded-xl bg-neutral-100 p-2.5 text-center text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                {t('add.voiceHeard', { text: heard })}
-              </p>
-            )}
-
-            {err && (
-              <p className="text-center text-xs font-semibold text-[#FF3B30]">{err}</p>
-            )}
-
-            {/* Action Bar: Voice + Next Button */}
-            <div className="grid grid-cols-[auto_1fr] gap-2.5">
-              <button
-                type="button"
-                onClick={listening ? () => stopRef.current() : startVoice}
-                className={`apple-press flex h-14 items-center gap-2 rounded-2xl px-5 text-sm font-bold transition-all ${
-                  listening
-                    ? 'animate-pulse bg-[#FF3B30] text-white shadow-lg shadow-[#FF3B30]/30'
-                    : 'border border-black/[0.08] bg-white text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-white'
-                }`}
-                aria-label={t('add.speak') || 'Voice entry'}
-              >
-                <Mic className={`h-5 w-5 ${listening ? 'text-white' : 'text-[#007AFF]'}`} />
-                <span>{listening ? 'Listening...' : t('add.speak') || 'Voice'}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!paise}
-                onClick={() => setStep('category')}
-                className={`apple-press flex h-14 items-center justify-center rounded-2xl px-6 text-base font-bold text-white shadow-lg transition-all disabled:opacity-40 disabled:pointer-events-none ${
-                  dir === 'in'
-                    ? 'bg-[#34C759] shadow-[#34C759]/25 hover:bg-[#30B752]'
-                    : 'bg-[#FF3B30] shadow-[#FF3B30]/25 hover:bg-[#E0352A]'
-                }`}
-              >
-                {t('act.next') || 'Next'} →
-              </button>
-            </div>
-          </div>
-
-          {/* Right Column on Desktop: Apple Numpad */}
-          <div className="apple-card p-6 flex flex-col items-center justify-center">
-            <AppleNumpad
-              value={amount}
-              onChange={(v) => {
-                setAmount(v)
-                setErr('')
-              }}
-              onDone={() => paise && setStep('category')}
-            />
-          </div>
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="w-full space-y-4">
@@ -368,153 +335,119 @@ export function AddEntry() {
         </button>
       </div>
 
-      {/* Details Inset Section */}
-      {(catId || editing) && (
-        <div className="mb-5">
-          <button
-            type="button"
-            onClick={() => setDetails(!details)}
-            className="apple-press apple-card mb-3 flex h-12 w-full items-center justify-between px-4 text-sm font-semibold text-neutral-800 dark:text-neutral-200"
-          >
-            <span>{details ? t('act.hideDetails') || 'Hide Details' : t('act.addDetails') || 'Add Details (Party, Wallet, Date...)'}</span>
-            {details ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
+      {/* Entry form: built-in details + the category's own fields, in a grid */}
+      {cat && (
+        <div className="apple-card overflow-hidden">
+          <div className="flex items-center gap-2.5 border-b border-black/[0.08] px-5 py-4 dark:border-white/[0.08]">
+            {editing ? <Pencil className="h-5 w-5 text-neutral-700 dark:text-neutral-300" /> : <Plus className="h-6 w-6 stroke-[2.5] text-neutral-800 dark:text-neutral-200" />}
+            <h2 className="text-lg font-bold text-neutral-900 dark:text-white">
+              {editing ? (hi ? 'एंट्री बदलें' : 'Edit entry') : hi ? 'नई एंट्री' : 'New entry'} ({nm(cat)})
+            </h2>
+          </div>
 
-          {details && (
-            <div className="apple-card p-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-4">
-                  <Field label={t('add.party') || 'Person / Party'}>
-                    <PartyPicker
-                      value={partyId}
-                      onChange={(id) => {
-                        setPartyId(id)
-                        setErr('')
-                      }}
-                    />
-                  </Field>
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <span className={formLabelCls}>{t('add.date') || 'Date'}</span>
+              <input
+                type="date"
+                className={formBoxCls}
+                value={date}
+                max={todayISO()}
+                onChange={(e) => e.target.value && setDate(e.target.value)}
+              />
+            </div>
+            <div>
+              <span className={formLabelCls}>{t('add.wallet') || 'Wallet'}</span>
+              <select className={formBoxCls} value={walletId ?? ''} onChange={(e) => setWalletId(e.target.value || null)}>
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {nm(w)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <span className={formLabelCls}>{t('add.party') || 'Person / Party'}</span>
+              <PartyPicker value={partyId} onChange={(id) => setPartyId(id)} />
+            </div>
 
-                  <Field label={t('add.wallet') || 'Paid From / Received To'}>
-                    <div className="flex flex-wrap gap-1.5">
-                      {wallets.map((w) => (
-                        <Chip
-                          key={w.id}
-                          active={walletId === w.id}
-                          onClick={() => setWalletId(w.id)}
-                        >
-                          <AppIcon name={w.icon} className="h-3.5 w-3.5 shrink-0" /> {nm(w)}
-                        </Chip>
-                      ))}
-                    </div>
-                  </Field>
-
-                  <Field label={t('add.tags') || 'Tags'}>
-                    <TranslitInput
-                      value={tags}
-                      onChange={setTags}
-                      placeholder={t('add.tagsPh') || 'e.g. urgent, wholesale'}
-                    />
-                  </Field>
-                </div>
-
-                <div className="space-y-4">
-                  <Field label={t('add.note') || 'Note / Description'}>
-                    <TranslitInput
-                      value={note}
-                      onChange={setNote}
-                      placeholder={t('add.notePh') || 'Add a note or bill details...'}
-                    />
-                  </Field>
-
-                  <Field label={t('add.date') || 'Date'}>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Chip active={date === todayISO()} onClick={() => setDate(todayISO())}>
-                        Today ({formatDate(todayISO(), lang)})
-                      </Chip>
-                      <Chip
-                        active={date === addDaysISO(todayISO(), -1)}
-                        onClick={() => setDate(addDaysISO(todayISO(), -1))}
-                      >
-                        Yesterday
-                      </Chip>
-                      <input
-                        type="date"
-                        className={`${inputCls} w-auto`}
-                        value={date}
-                        max={todayISO()}
-                        onChange={(e) => e.target.value && setDate(e.target.value)}
-                      />
-                    </div>
-                  </Field>
-
-                  {/* Photo Upload */}
-                  <Field label={t('add.photo') || 'Receipt / Bill Photo'}>
-                    {photoUrl ? (
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={photoUrl}
-                          alt="Bill receipt"
-                          className="h-20 w-20 rounded-xl object-cover border border-black/10"
-                        />
-                        <Btn tone="ghost" onClick={() => setPhotoId(null)}>
-                          {t('add.removePhoto') || 'Remove Photo'}
-                        </Btn>
-                      </div>
-                    ) : (
-                      <label className="apple-press flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-300 bg-neutral-50/50 text-sm font-semibold text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-800/50 dark:text-neutral-300">
-                        <Camera className="h-4 w-4" />
-                        <span>{t('add.addPhoto') || 'Attach Bill Photo'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0]
-                            if (!f) return
-                            const blob = await compressImage(f)
-                            const id = uuid()
-                            await db.photos.add({ id, blob, createdAt: new Date().toISOString() })
-                            setPhotoId(id)
-                          }}
-                        />
-                      </label>
-                    )}
-                  </Field>
+            {fieldList.filter((f) => !isAttachment(f)).map((f) => (
+              <div key={f.id}>
+                <span className={formLabelCls}>
+                  {f.label}
+                  {f.required && <span className="text-[#FF3B30]"> *</span>}
+                </span>
+                <div className={cx('rounded-xl', missing.has(f.id) && 'ring-2 ring-[#FF3B30]')}>
+                  <FieldInput field={f} value={extra[f.id] ?? ''} onChange={(v) => setField(f.id, v)} />
                 </div>
               </div>
+            ))}
 
-              {editing && editing.history.length > 0 && (
-                <p className="mt-2 text-xs text-neutral-400 flex items-center">
-                  <Pencil className="h-3 w-3 mr-1 inline" /> {t('add.history', { count: editing.history.length })}
-                </p>
-              )}
+            <div className="sm:col-span-2 lg:col-span-1">
+              <span className={formLabelCls}>{t('add.note') || 'Note'}</span>
+              <TranslitInput value={note} onChange={setNote} placeholder={t('add.notePh') || 'Add a note or bill details...'} />
             </div>
-          )}
+            <div>
+              <span className={formLabelCls}>{t('add.tags') || 'Tags'}</span>
+              <TranslitInput value={tags} onChange={setTags} placeholder={t('add.tagsPh') || 'e.g. urgent, wholesale'} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <span className={formLabelCls}>📷 {t('add.photo') || 'Bill photo'}</span>
+              <AttachBox value={photoId} onChange={setPhotoId} hi={hi} />
+            </div>
+            {fieldList.filter(isAttachment).map((f) => (
+              <div key={f.id}>
+                <span className={formLabelCls}>
+                  {f.type === 'file' ? '📄' : '📷'} {f.label}
+                  {f.required && <span className="text-[#FF3B30]"> *</span>}
+                </span>
+                <div className={cx('rounded-xl', missing.has(f.id) && 'ring-2 ring-[#FF3B30]')}>
+                  <AttachBox value={extra[f.id] || null} onChange={(id) => setField(f.id, id ?? '')} allowPdf={f.type === 'file'} hi={hi} />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="px-5 pb-3">
+            <Link href={`/categories?edit=${cat.parentId && !(cat.fields ?? []).length && fieldList.length ? cat.parentId : cat.id}`} className="text-xs font-semibold text-[#007AFF] hover:underline">
+              ⚙︎ {hi ? 'इस फ़ॉर्म में फ़ील्ड जोड़ें / बदलें' : 'Add or change fields in this form'}
+            </Link>
+            {editing && editing.history.length > 0 && (
+              <p className="mt-2 flex items-center text-xs text-neutral-400">
+                <Pencil className="mr-1 inline h-3 w-3" /> {t('add.history', { count: editing.history.length })}
+              </p>
+            )}
+          </div>
+
+          {err && <p className="px-5 pb-3 text-sm font-semibold text-[#FF3B30]">{err}</p>}
+
+          <div className="sticky bottom-0 z-20 flex items-center justify-end gap-3 border-t border-black/[0.08] bg-white/95 px-5 py-4 backdrop-blur dark:border-white/[0.08] dark:bg-[#1C1C1E]/95">
+            <button
+              type="button"
+              onClick={() => goBack(nav)}
+              className="apple-press h-12 rounded-xl border border-black/15 px-5 text-base font-semibold text-neutral-800 dark:border-white/15 dark:text-neutral-200"
+            >
+              {t('act.cancel') || 'Cancel'}
+            </button>
+            <button
+              type="button"
+              onClick={() => save()}
+              className={`apple-press flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-6 text-base font-bold text-white shadow-lg sm:flex-none ${
+                dir === 'in' ? 'bg-[#34C759] shadow-[#34C759]/25 hover:bg-[#30B752]' : 'bg-[#FF3B30] shadow-[#FF3B30]/25 hover:bg-[#E0352A]'
+              }`}
+            >
+              <Check className="h-5 w-5 stroke-[3]" />
+              <span>{t('act.save') || 'Save'}</span>
+              {paise ? <span className="tabular-numbers">· {money(paise)}</span> : null}
+            </button>
+          </div>
         </div>
       )}
 
-      {err && (
-        <p className="mb-3 text-center text-xs font-semibold text-[#FF3B30]">{err}</p>
-      )}
-
-      {/* Primary Sticky Save Button */}
-      <div className="sticky bottom-4 z-20">
-        <button
-          type="button"
-          disabled={!catId}
-          onClick={() => save()}
-          className={`apple-press flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-bold text-white shadow-xl transition-all disabled:opacity-40 disabled:pointer-events-none ${
-            dir === 'in'
-              ? 'bg-[#34C759] shadow-[#34C759]/30 hover:bg-[#30B752]'
-              : 'bg-[#FF3B30] shadow-[#FF3B30]/30 hover:bg-[#E0352A]'
-          }`}
-        >
-          <Check className="h-5 w-5 stroke-[3]" />
-          <span>{t('act.save') || 'Save'}</span>
-          {paise ? <span className="tabular-numbers">· {money(paise)}</span> : null}
-        </button>
-      </div>
+      {!cat && err && <p className="mb-3 text-center text-xs font-semibold text-[#FF3B30]">{err}</p>}
 
       {editing && (
         <div className="mt-4">

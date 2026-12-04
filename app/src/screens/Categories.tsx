@@ -14,6 +14,7 @@ import { ICONS, PALETTE } from '../db/seed'
 import { useData, useToast } from '../store'
 import { hasDevanagari, toDevanagari, toRoman } from '../lib/translit'
 import { Btn, CatIcon, Chip, Confirm, Field, Sheet, cx } from '../components/ui'
+import { FieldsEditor } from '../components/CustomFields'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
 import { AppIcon } from '../components/AppIcon'
@@ -34,7 +35,14 @@ export function Categories() {
       setDir(d)
     }
     if (sp?.get('add') === '1') setEdit('new') // opened from "Add category" in the menu
-  }, [sp])
+    const editId = sp?.get('edit') // opened from "Add or change fields" in the entry form
+    const target = editId ? categories.find((c) => c.id === editId) : undefined
+    if (target) {
+      setDir(target.direction)
+      setEdit(target)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sp, categories.length])
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [switchSheetCat, setSwitchSheetCat] = useState<Category | null>(null)
   const [selectedSwitchCat, setSelectedSwitchCat] = useState<Category | null>(null)
@@ -516,6 +524,7 @@ function CategoryEditor({
   const [icon, setIcon] = useState(cat?.icon ?? ICONS[0])
   const [color, setColor] = useState(cat?.color ?? '#007AFF')
   const [parentId, setParentId] = useState<string | null>(cat?.parentId ?? null)
+  const [fields, setFields] = useState(cat?.fields ?? [])
   const [mergeTo, setMergeTo] = useState<Category | null>(null)
   const [showMerge, setShowMerge] = useState(false)
 
@@ -539,6 +548,9 @@ function CategoryEditor({
       isDefault: cat?.isDefault ?? false,
       hidden,
       special: cat?.special,
+      fields: fields
+        .map((f) => ({ ...f, label: f.label.trim(), options: f.options?.map((o) => o.trim()).filter(Boolean) }))
+        .filter((f) => f.label),
       sort: cat?.sort ?? sort,
     })
   }
@@ -548,6 +560,7 @@ function CategoryEditor({
       open
       onClose={onClose}
       title={cat ? nm(cat) : t('cat.new') || 'New Category'}
+      widthCls="md:w-[560px]"
       footer={
         <div className="grid grid-cols-2 gap-2.5">
           {cat ? (
@@ -610,6 +623,20 @@ function CategoryEditor({
             ))}
           </div>
         </Field>
+
+        <div id="entry-fields" className="border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
+          <div className="mb-2">
+            <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+              {i18n.language === 'hi' ? 'एंट्री फ़ॉर्म के फ़ील्ड' : 'Entry form fields'}
+            </div>
+            <p className="text-xs text-neutral-500">
+              {i18n.language === 'hi'
+                ? 'हर एंट्री में ये फ़ील्ड भी पूछे जाएँगे और श्रेणी की टेबल में कॉलम बनेंगे। उप-श्रेणियों में भी दिखेंगे।'
+                : 'Every entry in this category also asks for these, and they become columns in its table. Sub-categories get them too.'}
+            </p>
+          </div>
+          <FieldsEditor value={fields} onChange={setFields} hi={i18n.language === 'hi'} />
+        </div>
 
         {cat && (
           <div className="border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
