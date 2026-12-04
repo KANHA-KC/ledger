@@ -48,13 +48,13 @@ export function Logo({ size = 40, animated = false, className }: { size?: number
 /** Logo + name, used in headers and the sidebar. */
 export function BrandMark({ size = 36, sub, className }: { size?: number; sub?: string; className?: string }) {
   return (
-    <div className={cx('flex items-center gap-2.5', className)}>
+    <div className={cx('flex min-w-0 items-center gap-2.5', className)}>
       <Logo size={size} />
-      <div className="leading-tight">
-        <div className="apple-headline text-neutral-900 dark:text-white">
+      <div className="min-w-0 leading-tight">
+        <div className="apple-headline truncate text-neutral-900 dark:text-white">
           Register<span className="text-[#007AFF]">Book</span>
         </div>
-        {sub && <div className="text-xs font-medium text-neutral-500">{sub}</div>}
+        {sub && <div className="truncate text-xs font-medium text-neutral-500 dark:text-[#A1A1A6]">{sub}</div>}
       </div>
     </div>
   )

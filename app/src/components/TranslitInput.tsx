@@ -5,7 +5,7 @@
 // Type "bijli bill" in अ mode → suggestions appear; space accepts the top one, tap picks another,
 // backspace right after a conversion reverts it to Roman.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchGoogle, googleCached, learn, suggest } from '../lib/translit'
 import { cx, inputCls } from './ui'
@@ -31,6 +31,11 @@ export function TranslitInput({
   className,
   inputRef,
   onEnter,
+  onFocus,
+  onBlur,
+  onEscape,
+  trailingInside,
+  dropdown,
   ariaLabel,
   inputClassName,
   compact,
@@ -42,6 +47,11 @@ export function TranslitInput({
   className?: string
   inputRef?: React.RefObject<HTMLInputElement | null>
   onEnter?: () => void
+  onFocus?: () => void
+  onBlur?: () => void
+  onEscape?: () => void
+  trailingInside?: ReactNode
+  dropdown?: ReactNode
   ariaLabel?: string
   /** Replaces the default input styling (e.g. a search box with an icon). */
   inputClassName?: string
@@ -154,31 +164,40 @@ export function TranslitInput({
   return (
     <div className={cx('relative', className)}>
       <div className="flex gap-2">
-        <input
-          ref={ref}
-          value={value}
-          onChange={(e) => handleChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              if (word && sugg[0]) {
-                e.preventDefault()
-                commit(sugg[0])
-              } else onEnter?.()
-            }
-          }}
-          onBlur={() => {
-            if (word && sugg[0]) commit(sugg[0])
-          }}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          aria-label={ariaLabel ?? placeholder}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          className={inputClassName ?? inputCls}
-          lang={mode}
-        />
+        <div className="relative flex-1 min-w-0">
+          <input
+            ref={ref}
+            value={value}
+            onChange={(e) => handleChange(e.target.value)}
+            onFocus={onFocus}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                onEscape?.()
+                return
+              }
+              if (e.key === 'Enter') {
+                if (word && sugg[0]) {
+                  e.preventDefault()
+                  commit(sugg[0])
+                } else onEnter?.()
+              }
+            }}
+            onBlur={() => {
+              if (word && sugg[0]) commit(sugg[0])
+              onBlur?.()
+            }}
+            placeholder={placeholder}
+            autoFocus={autoFocus}
+            aria-label={ariaLabel ?? placeholder}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className={cx(inputClassName ?? inputCls, trailingInside ? 'pr-9' : undefined)}
+            lang={mode}
+          />
+          {trailingInside}
+        </div>
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
@@ -197,41 +216,51 @@ export function TranslitInput({
         </button>
       </div>
 
-      {/* Apple Predictive Ribbon as an overlay dropdown */}
-      {sugg.length > 0 && (
+      {/* Apple Predictive Ribbon & optional companion dropdown */}
+      {(sugg.length > 0 || dropdown) && (
         <div
-          className="no-scrollbar absolute left-0 top-full mt-1.5 z-40 flex gap-1.5 overflow-x-auto rounded-xl border border-black/[0.08] bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#1C1C1E]/95 max-w-full"
-          role="listbox"
+          className={cx(
+            'absolute left-0 top-full mt-1.5 z-40 flex flex-col gap-1.5',
+            dropdown ? 'right-0' : 'max-w-full'
+          )}
         >
-          {sugg.map((s, i) => (
-            <button
-              key={s}
-              type="button"
-              role="option"
-              aria-selected={i === 0}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                commit(s, ' ')
-                ref.current?.focus()
-              }}
-              className={cx(
-                'apple-press flex h-9 shrink-0 items-center rounded-lg px-3 text-sm transition-all',
-                i === 0
-                  ? 'bg-white font-bold text-[#007AFF] shadow-sm ring-1 ring-[#007AFF]/30 dark:bg-[#2C2C2E] dark:text-[#0A84FF]'
-                  : 'bg-white/60 font-medium text-neutral-800 hover:bg-white dark:bg-neutral-700/60 dark:text-neutral-200'
-              )}
+          {sugg.length > 0 && (
+            <div
+              className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-xl border border-black/[0.08] bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#1C1C1E]/95 max-w-full"
+              role="listbox"
             >
-              {s}
-            </button>
-          ))}
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => commit(word, ' ')}
-            className="apple-press flex h-9 shrink-0 items-center rounded-lg px-2.5 text-xs text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
-          >
-            {word} (as is)
-          </button>
+              {sugg.map((s, i) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="option"
+                  aria-selected={i === 0}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    commit(s, ' ')
+                    ref.current?.focus()
+                  }}
+                  className={cx(
+                    'apple-press flex h-9 shrink-0 items-center rounded-lg px-3 text-sm transition-all',
+                    i === 0
+                      ? 'bg-white font-bold text-[#007AFF] shadow-sm ring-1 ring-[#007AFF]/30 dark:bg-[#2C2C2E] dark:text-[#0A84FF]'
+                      : 'bg-white/60 font-medium text-neutral-800 hover:bg-white dark:bg-neutral-700/60 dark:text-neutral-200'
+                  )}
+                >
+                  {s}
+                </button>
+              ))}
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => commit(word, ' ')}
+                className="apple-press flex h-9 shrink-0 items-center rounded-lg px-2.5 text-xs text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+              >
+                {word} (as is)
+              </button>
+            </div>
+          )}
+          {dropdown}
         </div>
       )}
     </div>

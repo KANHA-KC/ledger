@@ -12,6 +12,7 @@
   --apple-secondary-label: #6E6E73;
   --apple-tertiary-label: #8E8E93;
   --apple-quaternary-label: #AEAEB2;
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root.dark,

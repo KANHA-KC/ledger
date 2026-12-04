@@ -1,7 +1,7 @@
 {
   "app": { "name": "RegisterBook", "tagline": "Money in, money out — all in one place, in your language." },
   "nav": { "home": "Home", "entries": "Entries", "udhaar": "Udhaar", "more": "More", "profile": "Profile", "add": "Add", "reports": "Reports", "categories": "Registers", "wallets": "Wallets", "bin": "Bin", "settings": "Settings" },
-  "act": { "listen": "Listen",
+  "act": {
     "in": "Money In", "out": "Money Out", "inShort": "+ Money In", "outShort": "− Money Out",
     "save": "Save", "saveChanges": "Save Changes", "cancel": "Cancel", "undo": "Undo", "edit": "Edit", "rename": "Rename", "delete": "Delete", "restore": "Restore",
     "next": "Next", "back": "Back", "done": "Done", "skip": "Skip", "seeAll": "See all", "filter": "Filter",
@@ -17,7 +17,9 @@
   },
   "home": {
     "incomeCategories": "Money In",
+    "recentRegisters": "Recent Registers",
     "noIncomeCats": "No Money In registers yet",
+    "noRecentRegisters": "No registers yet",
     "wallets": "Your money", "udhaarTitle": "Udhaar", "toGet": "To receive", "toGive": "To pay",
     "fromPeople": "{count, plural, =0 {no one} one {from # person} other {from # people}}",
     "toPeople": "{count, plural, =0 {no one} one {to # person} other {to # people}}",
@@ -28,17 +30,17 @@
     "offline": "Offline — entries are saved on this phone", "pendingSync": "{count, plural, one {# entry} other {# entries}} waiting to sync"
   },
   "add": {
-    "titleIn": "Money In", "titleOut": "Money Out", "amount": "How much?", "speak": "Speak",
-    "listening": "Listening… say e.g. \"500 ka saaman kharida\"", "voiceUnsupported": "Voice is not available in this browser. Please type the amount.",
-    "pickCategory": "What was it for?", "note": "Note", "notePh": "e.g. Gupta Traders bill", "party": "Person", "partyRequired": "Choose the person for udhaar",
+    "titleIn": "Money In", "titleOut": "Money Out", "amount": "How much?",
+    "pickCategory": "Choose your register", "note": "Note", "notePh": "e.g. Gupta Traders bill", "party": "Person", "partyRequired": "Choose the person for udhaar",
     "wallet": "Paid from / to", "date": "Date", "photo": "Bill photo", "addPhoto": "Take / add photo", "removePhoto": "Remove photo",
     "tags": "Tags", "tagsPh": "e.g. Diwali, Shop 2", "onCreditIn": "Not paid yet — on udhaar", "onCreditOut": "Not paid yet — bought on udhaar",
-    "saved": "Saved", "updated": "Updated", "enterAmount": "Type an amount first, using the number pad", "voiceHeard": "Heard: \"{text}\"",
-    "voiceCheck": "Please check and save", "editTitle": "Edit entry", "history": "{count, plural, one {Edited # time} other {Edited # times}}",
+    "saved": "Saved", "updated": "Updated", "enterAmount": "Type an amount first, using the number pad",
+    "editTitle": "Edit entry", "history": "{count, plural, one {Edited # time} other {Edited # times}}",
     "moreCategories": "Manage registers"
   },
   "party": {
     "pick": "Choose person", "new": "New person", "name": "Name", "namePh": "e.g. Ramesh Gupta", "phone": "Phone (optional)",
+    "matching": "Matching people", "existing": "Saved people",
     "searchPh": "Search name", "type": { "customer": "Customer", "supplier": "Supplier", "worker": "Worker", "lender": "Lender", "other": "Other" },
     "theyOwe": "Will give you", "youOwe": "You will give", "settled": "All settled", "paisaMila": "Money received", "paisaDiya": "Money paid",
     "runningBalance": "Balance", "since": "oldest due {days, plural, =0 {today} one {# day} other {# days}} ago",

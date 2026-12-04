@@ -2,9 +2,9 @@
 
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Volume2, X } from 'lucide-react'
-import { money } from '../lib/format'
-import { speak, clickFeedback } from '../lib/speak'
+import { ChevronLeft, X } from 'lucide-react'
+import { goBack, money } from '../lib/format'
+import { useNavigate } from '../lib/navigation'
 import { AppIcon } from './AppIcon'
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -48,29 +48,6 @@ export function Money({
   )
 }
 
-export function SpeakBtn({ text, className }: { text: string; className?: string }) {
-  const { t, i18n } = useTranslation()
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation()
-        e.preventDefault()
-        clickFeedback()
-        speak(text, i18n.language)
-      }}
-      className={cx(
-        'apple-press grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200 active:bg-neutral-300 dark:bg-[#2C2C2E] dark:text-[#A1A1A6] dark:hover:text-white',
-        className
-      )}
-      aria-label={t('act.listen') || 'Listen'}
-      title={t('act.listen') || 'Listen'}
-    >
-      <Volume2 className="h-4 w-4" />
-    </button>
-  )
-}
-
 export function Card({
   children,
   className,
@@ -106,6 +83,23 @@ export function Card({
   )
 }
 
+export function BackButton({ label, onClick }: { label?: string; onClick?: () => void }) {
+  const nav = useNavigate()
+  const { t } = useTranslation()
+  const text = label || t('act.back') || 'Back'
+  return (
+    <button
+      type="button"
+      onClick={onClick ?? (() => goBack(nav))}
+      aria-label={text}
+      title={text}
+      className="apple-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/[0.06] bg-white text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-neutral-200 dark:hover:bg-[#2C2C2E]"
+    >
+      <ChevronLeft className="h-5 w-5 stroke-[2.5]" />
+    </button>
+  )
+}
+
 export function Heading({
   children,
   right,
@@ -137,10 +131,7 @@ export function Chip({
   return (
     <button
       type="button"
-      onClick={() => {
-        clickFeedback()
-        if (onClick) onClick()
-      }}
+      onClick={onClick}
       aria-pressed={active}
       className={cx(
         'apple-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-all',
@@ -183,10 +174,7 @@ export function Btn({
   return (
     <button
       type={type}
-      onClick={() => {
-        clickFeedback()
-        if (onClick) onClick()
-      }}
+      onClick={onClick}
       disabled={disabled}
       className={cx(
         'apple-press inline-flex min-h-[46px] items-center justify-center rounded-2xl px-5 text-base font-bold transition-all disabled:opacity-40 disabled:pointer-events-none',

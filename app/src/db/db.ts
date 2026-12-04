@@ -57,6 +57,19 @@ export class RegisterBookDB extends Dexie {
       .upgrade(() => {
         // Safe migration: all existing v1 tables remain intact
       })
+
+    this.version(3).stores({
+      businesses: 'id, orgId, serverVersion',
+      accounts: 'id, businessId, orgId, kind, serverVersion',
+      categories: 'id, businessId, orgId, direction, parentId, key, serverVersion',
+      parties: 'id, businessId, orgId, name, serverVersion',
+      txns: 'id, businessId, orgId, date, categoryId, accountId, partyId, syncStatus, deletedAt, serverVersion',
+      lines: 'id, businessId, orgId, txnId, accountId, partyId, date',
+      photos: 'id, orgId, businessId',
+      dict: 'roman',
+      settings: 'key',
+      outbox: 'id, table, businessId, createdAt',
+    })
   }
 }
 

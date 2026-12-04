@@ -1,16 +1,13 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useLocation, useNavigate } from '../lib/navigation'
 import { useTranslation } from 'react-i18next'
-import { useData } from '../store'
-import { setLanguage } from '../i18n'
 import { AppleTabBar } from './apple/AppleTabBar'
 import { AppleHeader } from './apple/AppleHeader'
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { t, i18n } = useTranslation()
-  const { business } = useData()
+  const { t } = useTranslation()
   const nav = useNavigate()
   const loc = useLocation()
 
@@ -35,22 +32,23 @@ export function Layout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', h)
   }, [nav, loc.pathname])
 
-  const isAddPage = loc.pathname.startsWith('/add')
-
   return (
-    <div className="min-h-screen bg-[#F2F2F7] text-neutral-900 antialiased dark:bg-black dark:text-white md:flex">
-      {/* Navigation (Desktop Sidebar & Mobile Floating Tab Bar) */}
-      <AppleTabBar />
+    <div className="flex min-h-screen flex-col bg-[#F2F2F7] text-neutral-900 antialiased dark:bg-black dark:text-white">
+      {/* Full-Width Sticky Translucent Header */}
+      <AppleHeader subtitle={t('app.name') || 'RegisterBook'} />
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-6">
-        {/* Sticky Translucent Header */}
-        {!isAddPage && <AppleHeader subtitle={t('app.name') || 'RegisterBook'} />}
+      {/* Drawer + Main Content Row */}
+      <div className="flex min-w-0 flex-1 flex-col md:flex-row">
+        {/* Navigation (Desktop Sidebar Drawer & Mobile Floating Tab Bar) */}
+        <AppleTabBar />
 
-        {/* Page Content */}
-        <main className="w-full flex-1 px-4 py-4 md:px-6 md:py-6">
-          {children}
-        </main>
+        {/* Main Content Area */}
+        <div className="flex min-w-0 flex-1 flex-col pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-6">
+          {/* Page Content */}
+          <main className="w-full flex-1 px-4 py-4 md:px-6 md:py-6">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   )

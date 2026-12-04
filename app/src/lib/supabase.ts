@@ -14,8 +14,19 @@ export const isCloudEnabled = (): boolean => {
   )
 }
 
+// On a weak 2G/3G signal a request can hang for minutes. Give up after a while so the
+// app stays responsive; the data is safe on the phone and the next sync retries it.
+const CLOUD_TIMEOUT_MS = 45_000
+const fetchWithTimeout: typeof fetch = (input, init) => {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(new Error('Network too slow — will retry')), CLOUD_TIMEOUT_MS)
+  init?.signal?.addEventListener('abort', () => ctrl.abort(init.signal?.reason))
+  return fetch(input, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer))
+}
+
 export const supabase: SupabaseClient | null = isCloudEnabled()
   ? createClient(supabaseUrl, supabaseAnonKey, {
+      global: { fetch: fetchWithTimeout },
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -147,6 +158,7 @@ export interface MemberRow {
   userId: string
   name: string
   phone: string
+  avatarUrl: string
   role: MemberRole
   isCurrentUser: boolean
 }
@@ -158,6 +170,90 @@ export interface InviteRow {
   expiresAt: string
 }
 
+export interface CurrentProfile {
+  id: string
+  name: string
+  phone: string
+  email: string
+  avatarUrl: string
+}
+
+const DEFAULT_PROFILE_NAME = 'Dilip Chandravanshi'
+
+/** Fetch the signed-in user's profile from `public.profiles`, backfilling a blank name if needed. */
+export async function fetchCurrentProfile(): Promise<CurrentProfile | null> {
+  if (!supabase) return null
+  const { data: authData } = await supabase.auth.getUser()
+  const user = authData.user
+  if (!user) return null
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, name, phone, email, avatar_url')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (error) {
+    console.warn('[Supabase] fetchCurrentProfile:', error.message)
+    return {
+      id: user.id,
+      name: DEFAULT_PROFILE_NAME,
+      phone: user.phone ?? '',
+      email: user.email ?? '',
+      avatarUrl: '',
+    }
+  }
+
+  let name = (data?.name ?? '').trim()
+  if (!name) {
+    name = DEFAULT_PROFILE_NAME
+    if (data) {
+      await supabase.from('profiles').update({ name }).eq('id', user.id)
+    }
+  }
+
+  return {
+    id: user.id,
+    name,
+    phone: data?.phone ?? user.phone ?? '',
+    email: data?.email ?? user.email ?? '',
+    avatarUrl: data?.avatar_url ?? '',
+  }
+}
+
+/** Update the signed-in user's display name and/or profile picture in `public.profiles`. */
+export async function updateMyProfile(opts: { name?: string; avatarUrl?: string }): Promise<void> {
+  if (!supabase) return
+  const patch: Record<string, string> = {}
+  if (opts.name !== undefined) {
+    const clean = opts.name.trim()
+    if (clean) patch.name = clean
+  }
+  if (opts.avatarUrl !== undefined) {
+    patch.avatar_url = opts.avatarUrl
+  }
+  if (Object.keys(patch).length === 0) return
+
+  const { data: authData } = await supabase.auth.getUser()
+  const user = authData.user
+  if (!user) return
+  const { error } = await supabase.from('profiles').update(patch).eq('id', user.id)
+  if (error) throw error
+}
+
+/** Update the business & organization display name in Supabase when an Admin renames it. */
+export async function updateOrgNameCloud(orgId: string | undefined, businessId: string, name: string): Promise<void> {
+  if (!supabase) return
+  const clean = name.trim()
+  if (!clean) return
+  const { error: bizErr } = await supabase.from('businesses').update({ name: clean }).eq('id', businessId)
+  if (bizErr) console.warn('[Supabase] update business name:', bizErr.message)
+  if (orgId) {
+    const { error: orgErr } = await supabase.from('organizations').update({ name: clean }).eq('id', orgId)
+    if (orgErr) console.warn('[Supabase] update organization name:', orgErr.message)
+  }
+}
+
 export async function fetchOrgMembers(orgId: string): Promise<{ members: MemberRow[]; invites: InviteRow[] } | null> {
   if (!supabase) return null
 
@@ -166,7 +262,7 @@ export async function fetchOrgMembers(orgId: string): Promise<{ members: MemberR
   // Fetch memberships joined with profiles
   const { data: memData, error: memError } = await supabase
     .from('memberships')
-    .select('role, user_id, profiles(id, name, phone, email)')
+    .select('role, user_id, profiles(id, name, phone, email, avatar_url)')
     .eq('org_id', orgId)
 
   if (memError) {
@@ -174,13 +270,18 @@ export async function fetchOrgMembers(orgId: string): Promise<{ members: MemberR
     return null
   }
 
-  const members: MemberRow[] = (memData || []).map((m: any) => ({
-    userId: m.user_id,
-    name: m.profiles?.name || m.profiles?.email || m.profiles?.phone || 'User',
-    phone: m.profiles?.phone || m.profiles?.email || '',
-    role: m.role as MemberRole,
-    isCurrentUser: currentUser ? currentUser.id === m.user_id : false,
-  }))
+  const members: MemberRow[] = (memData || []).map((m: any) => {
+    const isMe = currentUser ? currentUser.id === m.user_id : false
+    const rawName = (m.profiles?.name ?? '').trim()
+    return {
+      userId: m.user_id,
+      name: rawName || (isMe ? DEFAULT_PROFILE_NAME : m.profiles?.email || m.profiles?.phone || 'User'),
+      phone: m.profiles?.phone || m.profiles?.email || '',
+      avatarUrl: m.profiles?.avatar_url ?? '',
+      role: m.role as MemberRole,
+      isCurrentUser: isMe,
+    }
+  })
 
   // Fetch invitations
   const { data: invData, error: invError } = await supabase
@@ -210,10 +311,10 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
   return data as T
 }
 
-/** Add a team member by email. Sign-ups are closed, so a new person gets a login with this starting password. */
-export async function inviteMemberCloud(orgId: string, email: string, role: MemberRole, password?: string, name?: string): Promise<{ created: boolean }> {
+/** Add a team member by mobile number (or email). Sign-ups are closed, so a new person gets a login with this starting password. */
+export async function inviteMemberCloud(orgId: string, contact: string, role: MemberRole, password?: string, name?: string): Promise<{ created: boolean }> {
   if (role === 'owner') throw new Error('A shop has only one owner')
-  return rpc('team_add_member', { p_org: orgId, p_email: email.trim(), p_role: role, p_password: password || null, p_name: name || '' })
+  return rpc('team_add_member', { p_org: orgId, p_contact: contact.trim(), p_role: role, p_password: password || null, p_name: name || '' })
 }
 
 // ---- Platform admin (people listed in public.platform_admins) ----
@@ -224,9 +325,10 @@ export type AdminUser = {
 }
 export const isPlatformAdminCloud = () => rpc<boolean>('is_platform_admin')
 export const adminListUsers = () => rpc<{ users: AdminUser[]; shops: AdminShop[] }>('admin_list_users')
-export const adminCreateUser = (o: { email: string; password: string; name?: string; orgId?: string; role?: MemberRole }) =>
+/** contact: a mobile number (default) or an email address. */
+export const adminCreateUser = (o: { contact: string; password: string; name?: string; orgId?: string; role?: MemberRole }) =>
   rpc<{ user_id: string; created: boolean }>('admin_create_user', {
-    p_email: o.email, p_password: o.password, p_name: o.name ?? '', p_org: o.orgId || null, p_role: o.role ?? 'editor',
+    p_contact: o.contact.trim(), p_password: o.password, p_name: o.name ?? '', p_org: o.orgId || null, p_role: o.role ?? 'editor',
   })
 export const adminSetPassword = (userId: string, password: string) => rpc<void>('admin_set_password', { p_user: userId, p_password: password })
 export const adminSetDisabled = (userId: string, disabled: boolean) => rpc<void>('admin_set_disabled', { p_user: userId, p_disabled: disabled })

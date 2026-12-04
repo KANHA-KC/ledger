@@ -1,13 +1,14 @@
 'use client'
 
 // One category's entries as a table: date, sub-category, party, note, wallet, amount.
-// Includes entries of its sub-categories. Period filter, search, sortable columns, CSV export.
+// Includes entries of its sub-categories. Period filter, search, sortable columns.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { useData } from '../store'
 import { useNavigate, useParams } from '../lib/navigation'
+import { touchRecentRegister } from '../lib/recentRegisters'
 import { formatDate, money, periodRange, type PeriodKey } from '../lib/format'
 import { CatIcon, Empty, cx, inputCls } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
@@ -28,6 +29,12 @@ export function CategoryDetail() {
   const hi = lang === 'hi'
 
   const cat = maps.cats.get(id)
+
+  useEffect(() => {
+    if (cat?.businessId && cat?.id) {
+      touchRecentRegister(cat.businessId, cat.id)
+    }
+  }, [cat?.businessId, cat?.id])
   const parent = cat?.parentId ? maps.cats.get(cat.parentId) : undefined
   const kids = useMemo(() => categories.filter((c) => c.parentId === id), [categories, id])
   const hasKids = kids.length > 0
@@ -55,7 +62,11 @@ export function CategoryDetail() {
   }, [id, kids, live, period, q, sort, maps.parties])
 
   if (!cat) {
-    return <Empty icon="Tag" title={hi ? 'रजिस्टर नहीं मिला' : 'Register not found'} />
+    return (
+      <div className="mx-auto max-w-5xl space-y-4">
+        <Empty icon="Tag" title={hi ? 'रजिस्टर नहीं मिला' : 'Register not found'} />
+      </div>
+    )
   }
 
   const total = rows.reduce((s, t) => s + t.amount, 0)
@@ -67,35 +78,11 @@ export function CategoryDetail() {
     sub: hi ? 'उप-रजिस्टर' : 'Sub-register',
     party: hi ? 'पार्टी' : 'Party',
     note: hi ? 'विवरण' : 'Note',
-    wallet: hi ? 'खाता' : 'Wallet',
     amount: hi ? 'रकम' : 'Amount',
   }
 
-  const walletOf = (t: Txn) => (t.onCredit ? (hi ? 'उधार' : 'On credit') : nm(t.accountId ? maps.accounts.get(t.accountId) : undefined))
   const subOf = (t: Txn) => (t.categoryId && t.categoryId !== id ? nm(maps.cats.get(t.categoryId)) : '—')
   const partyOf = (t: Txn) => (t.partyId ? maps.parties.get(t.partyId)?.name ?? '' : '')
-
-  const exportCsv = () => {
-    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
-    const head = [cols.date, ...(hasKids ? [cols.sub] : []), cols.party, ...textFields.map((f) => f.label), cols.note, cols.wallet, cols.amount]
-    const body = rows.map((t) =>
-      [
-        t.date,
-        ...(hasKids ? [subOf(t)] : []),
-        partyOf(t),
-        ...textFields.map((f) => t.extra?.[f.id] ?? ''),
-        t.note,
-        walletOf(t),
-        (t.amount / 100).toFixed(2),
-      ].map(esc).join(',')
-    )
-    const blob = new Blob(['﻿' + [head.map(esc).join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `${nm(cat).replace(/[^\p{L}\p{N}]+/gu, '_')}_${period}.csv`
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
 
   const sortBtn = (key: SortKey, label: string, right = false) => (
     <button
@@ -120,7 +107,7 @@ export function CategoryDetail() {
             </Link>
           )}
           <h1 className="apple-title-2 truncate text-neutral-900 dark:text-white">{nm(cat)}</h1>
-          <p className="text-xs text-neutral-500">{isIn ? (hi ? 'पैसा आया' : 'Money In') : hi ? 'पैसा गया' : 'Money Out'}</p>
+          <p className="text-xs text-neutral-500">{isIn ? (hi ? 'आवक' : 'Money In') : hi ? 'जावक' : 'Money Out'}</p>
         </div>
       </div>
 
@@ -162,14 +149,6 @@ export function CategoryDetail() {
             ariaLabel={hi ? 'खोजें' : 'Search'}
           />
         </div>
-        <button
-          type="button"
-          onClick={exportCsv}
-          disabled={rows.length === 0}
-          className="apple-press inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-neutral-100 px-3 text-sm font-semibold text-neutral-800 disabled:opacity-40 dark:bg-[#2C2C2E] dark:text-neutral-200"
-        >
-          <Download className="h-4 w-4" /> CSV
-        </button>
       </div>
 
       {/* Table */}
@@ -177,7 +156,7 @@ export function CategoryDetail() {
         <div className="apple-card p-8 text-center text-sm text-neutral-500">
           {hi ? 'इस अवधि में कोई एंट्री नहीं' : 'No entries in this period'}
           <div className="mt-3">
-            <Link href={`/add/${cat.direction}`} className="font-semibold text-[#007AFF]">
+            <Link href={`/add/${cat.direction}?cat=${encodeURIComponent(cat.id)}`} className="font-semibold text-[#007AFF]">
               + {hi ? 'नई एंट्री' : 'Add entry'}
             </Link>
           </div>
@@ -195,7 +174,6 @@ export function CategoryDetail() {
                     <th key={f.id} className="whitespace-nowrap px-3 py-2.5 font-semibold">{f.label}</th>
                   ))}
                   <th className="px-3 py-2.5 font-semibold">{cols.note}</th>
-                  <th className="hidden px-3 py-2.5 font-semibold sm:table-cell">{cols.wallet}</th>
                   <th className="px-4 py-2.5 text-right">{sortBtn('amount', cols.amount, true)}</th>
                   {(fileFields.length > 0 || rows.some((r) => r.photoId)) && <th className="px-3 py-2.5 font-semibold">📎</th>}
                 </tr>
@@ -216,7 +194,6 @@ export function CategoryDetail() {
                     <td className="max-w-[110px] truncate px-3 sm:max-w-[240px] py-2.5 text-neutral-600 dark:text-neutral-300" title={t.note}>
                       {t.note || '—'}
                     </td>
-                    <td className="hidden whitespace-nowrap px-3 py-2.5 text-neutral-600 dark:text-neutral-300 sm:table-cell">{walletOf(t) || '—'}</td>
                     <td className={cx('tabular-numbers whitespace-nowrap px-4 py-2.5 text-right font-semibold', tone)}>{money(t.amount)}</td>
                     {(fileFields.length > 0 || rows.some((r) => r.photoId)) && (
                       <td className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold">
@@ -234,7 +211,6 @@ export function CategoryDetail() {
                   <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-200 sm:px-4" colSpan={(hasKids ? 4 : 3) + textFields.length}>
                     {hi ? 'कुल' : 'Total'} · {rows.length}
                   </td>
-                  <td className="hidden sm:table-cell" />
                   <td className={cx('tabular-numbers whitespace-nowrap px-4 py-2.5 text-right', tone)}>{money(total)}</td>
                   {(fileFields.length > 0 || rows.some((r) => r.photoId)) && <td />}
                 </tr>

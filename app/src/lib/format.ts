@@ -106,13 +106,20 @@ export function formatMonth(s: string, lang: string) {
 export const rupeesToPaise = (r: string | number) => Math.round(Number(r) * 100)
 
 /** Go back inside the app; if the page was opened directly (no in-app history), go Home instead of leaving. */
+// How many pages the user has visited in this tab (inside the app). Back only goes back when
+// there is an app page to return to; opened directly (or after a reload), it goes Home instead.
+let visited = 0
+export function noteNavigation() {
+  visited++
+}
+
 export function goBack(nav: { (to: string): void; (delta: number): void } | { back: () => void; push: (to: string) => void }) {
   if (typeof window === 'undefined') return
-  if ('back' in nav && typeof nav.back === 'function') {
-    nav.back()
+  if (visited <= 1) {
+    if ('push' in nav && typeof nav.push === 'function') nav.push('/')
+    else (nav as (to: string) => void)('/')
     return
   }
-  const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-  if (idx > 0) (nav as (delta: number) => void)(-1)
-  else (nav as (to: string) => void)('/')
+  if ('back' in nav && typeof nav.back === 'function') nav.back()
+  else (nav as (delta: number) => void)(-1)
 }

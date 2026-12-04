@@ -1,8 +1,8 @@
 {
-  "app": { "name": "रजिस्टर बुक", "tagline": "पैसा आया, पैसा गया — सब एक जगह, अपनी भाषा में।" },
+  "app": { "name": "रजिस्टर बुक", "tagline": "आवक, जावक — सब एक जगह, अपनी भाषा में।" },
   "nav": { "home": "होम", "entries": "एंट्री", "udhaar": "उधार", "more": "और", "profile": "प्रोफ़ाइल", "add": "जोड़ें", "reports": "रिपोर्ट", "categories": "रजिस्टर", "wallets": "खाते", "bin": "कचरा पेटी", "settings": "सेटिंग" },
-  "act": { "listen": "सुनें",
-    "in": "पैसा आया", "out": "पैसा गया", "inShort": "+ पैसा आया", "outShort": "− पैसा गया",
+  "act": {
+    "in": "आवक", "out": "जावक", "inShort": "+ आवक", "outShort": "− जावक",
     "save": "सेव करें", "saveChanges": "बदलाव सेव करें", "cancel": "रहने दें", "undo": "वापस लें", "edit": "बदलें", "rename": "नाम बदलें", "delete": "हटाएं", "restore": "वापस लाएं",
     "next": "आगे", "back": "पीछे", "done": "हो गया", "skip": "छोड़ें", "seeAll": "सब देखें", "filter": "छांटें",
     "clear": "सब हटाएं", "share": "भेजें", "call": "कॉल", "whatsapp": "व्हाट्सऐप", "addDetails": "और जानकारी (ज़रूरी नहीं)",
@@ -11,34 +11,36 @@
   },
   "period": { "toDate": "आज तक", "today": "आज", "week": "इस हफ़्ते", "month": "इस महीने", "lastMonth": "पिछला महीना", "custom": "अपनी तारीख", "from": "से", "to": "तक" },
   "hero": {
-    "in": "पैसा आया", "out": "पैसा गया", "left": "बचा",
+    "in": "आवक", "out": "जावक", "left": "बचा",
     "more": "{prev} से {amount} ज़्यादा बचा", "less": "{prev} से {amount} कम बचा", "same": "{prev} जितना ही बचा",
     "prev_today": "कल", "prev_week": "पिछले हफ़्ते", "prev_month": "पिछले महीने", "prev_lastMonth": "उससे पहले के महीने", "prev_custom": "पिछली अवधि"
   },
   "home": {
-    "incomeCategories": "पैसा आया",
-    "noIncomeCats": "अभी तक कोई आमदनी रजिस्टर नहीं है",
+    "incomeCategories": "आवक",
+    "recentRegisters": "हाल के रजिस्टर",
+    "noIncomeCats": "अभी तक कोई आवक रजिस्टर नहीं है",
+    "noRecentRegisters": "अभी तक कोई रजिस्टर नहीं है",
     "wallets": "आपका पैसा", "udhaarTitle": "उधार", "toGet": "लेना है", "toGive": "देना है",
     "fromPeople": "{count, plural, =0 {किसी से नहीं} other {# लोगों से}}",
     "toPeople": "{count, plural, =0 {किसी को नहीं} other {# लोगों को}}",
-    "cashflow": "Money In vs Money Out", "whereSpent": "खर्चा कहाँ गया", "rest": "बाकी",
+    "cashflow": "आवक बनाम जावक", "whereSpent": "खर्चा कहाँ गया", "rest": "बाकी",
     "netWorth": "कुल हैसियत", "youHave": "आपके पास", "youOwe": "आपको देना है", "recent": "हाल की एंट्री",
     "setOpening": "कुल हैसियत देखने के लिए शुरुआती बैलेंस डालें", "setNow": "अभी डालें",
     "emptyTitle": "पहली एंट्री डालिए", "emptyBody": "पैसा आए तो हरा बटन दबाएं, पैसा जाए तो लाल।",
     "offline": "इंटरनेट नहीं है — एंट्री इसी फ़ोन में सेव हो रही हैं", "pendingSync": "{count} एंट्री सिंक होनी बाकी"
   },
   "add": {
-    "titleIn": "पैसा आया", "titleOut": "पैसा गया", "amount": "कितने पैसे?", "speak": "बोलें",
-    "listening": "सुन रहे हैं… जैसे बोलें \"500 का सामान खरीदा\"", "voiceUnsupported": "इस ब्राउज़र में बोलकर एंट्री नहीं हो सकती। कृपया रकम टाइप करें।",
-    "pickCategory": "किस लिए?", "note": "नोट", "notePh": "जैसे गुप्ता ट्रेडर्स का बिल", "party": "व्यक्ति", "partyRequired": "उधार के लिए व्यक्ति चुनें",
+    "titleIn": "आवक", "titleOut": "जावक", "amount": "कितने पैसे?",
+    "pickCategory": "अपना रजिस्टर चुनें", "note": "नोट", "notePh": "जैसे गुप्ता ट्रेडर्स का बिल", "party": "व्यक्ति", "partyRequired": "उधार के लिए व्यक्ति चुनें",
     "wallet": "किस खाते से / में", "date": "तारीख", "photo": "बिल की फ़ोटो", "addPhoto": "फ़ोटो लें / जोड़ें", "removePhoto": "फ़ोटो हटाएं",
     "tags": "टैग", "tagsPh": "जैसे दिवाली, दुकान 2", "onCreditIn": "पैसा अभी नहीं मिला — उधार पर बेचा", "onCreditOut": "पैसा अभी नहीं दिया — उधार पर लिया",
-    "saved": "सेव हो गया", "updated": "बदल गया", "enterAmount": "पहले नंबर पैड से रकम डालें", "voiceHeard": "सुना: \"{text}\"",
-    "voiceCheck": "जाँच कर सेव करें", "editTitle": "एंट्री बदलें", "history": "{count} बार बदली गई",
+    "saved": "सेव हो गया", "updated": "बदल गया", "enterAmount": "पहले नंबर पैड से रकम डालें",
+    "editTitle": "एंट्री बदलें", "history": "{count} बार बदली गई",
     "moreCategories": "रजिस्टर बदलें"
   },
   "party": {
     "pick": "व्यक्ति चुनें", "new": "नया व्यक्ति", "name": "नाम", "namePh": "जैसे रमेश गुप्ता", "phone": "फ़ोन (ज़रूरी नहीं)",
+    "matching": "मिलते-जुलते नाम", "existing": "सहेजे गए लोग",
     "searchPh": "नाम खोजें", "type": { "customer": "ग्राहक", "supplier": "सप्लायर", "worker": "कारीगर", "lender": "उधार देने वाला", "other": "अन्य" },
     "theyOwe": "आपको देंगे", "youOwe": "आप देंगे", "settled": "हिसाब बराबर", "paisaMila": "पैसा मिला", "paisaDiya": "पैसा दिया",
     "runningBalance": "बाकी", "since": "सबसे पुराना {days, plural, =0 {आज} other {# दिन पहले}}",
@@ -48,7 +50,7 @@
   "udhaar": { "title": "उधार", "toGet": "लेना है", "toGive": "देना है", "emptyGet": "किसी से पैसा लेना बाकी नहीं", "emptyGive": "किसी का पैसा देना बाकी नहीं", "giveUdhaar": "उधार दिया", "takeUdhaar": "उधार लिया", "all": "सभी लोग" },
   "entries": {
     "title": "एंट्री", "summary": "{count} एंट्री · {total}", "searchPh": "नोट, व्यक्ति, रजिस्टर खोजें",
-    "dayIn": "आया {amount}", "dayOut": "गया {amount}", "empty": "कोई एंट्री नहीं मिली", "emptyAll": "अभी कोई एंट्री नहीं",
+    "dayIn": "आवक {amount}", "dayOut": "जावक {amount}", "empty": "कोई एंट्री नहीं मिली", "emptyAll": "अभी कोई एंट्री नहीं",
     "onCredit": "उधार", "transfer": "खाता बदला", "deleteConfirm": "यह एंट्री हटाएं? 30 दिन तक कचरा पेटी में रहेगी।", "deleted": "कचरा पेटी में गई",
     "dateCol": "तारीख", "typeCol": "प्रकार", "catCol": "रजिस्टर", "noteCol": "विवरण / नोट", "walletCol": "खाता", "amountCol": "रकम", "actionsCol": "कार्रवाई",
     "selectAll": "सभी चुनें", "selectedCount": "{count} चुनी गईं", "selectedTotal": "कुल: {total}",
@@ -64,13 +66,13 @@
     "tag": "टैग", "amount": "रकम", "min": "कम से कम ₹", "max": "ज़्यादा से ज़्यादा ₹", "credit": "सिर्फ़ उधार", "all": "सब"
   },
   "reports": {
-    "title": "रिपोर्ट", "monthly": "महीने का हिसाब", "category": "रजिस्टर के हिसाब से", "in": "Money In", "out": "Money Out", "left": "बचा",
-    "share": "भेजें", "pdf": "PDF", "excel": "Excel", "openingTitle": "शुरुआती बैलेंस", "shareText": "{business} — {period}: Money In {in}, Money Out {out}, बचा {left}",
+    "title": "रिपोर्ट", "monthly": "महीने का हिसाब", "category": "रजिस्टर के हिसाब से", "in": "आवक", "out": "जावक", "left": "बचा",
+    "share": "भेजें", "pdf": "PDF", "excel": "Excel", "openingTitle": "शुरुआती बैलेंस", "shareText": "{business} — {period}: आवक {in}, जावक {out}, बचा {left}",
     "lockedNote": "मुफ़्त प्लान में पिछले 3 महीने दिखते हैं। एक्सपोर्ट और पूरा हिसाब Basic में (ट्रायल चालू है)।", "category_col": "रजिस्टर", "amount_col": "रकम", "share_col": "हिस्सा", "entries_col": "एंट्री",
-    "date_col": "तारीख", "type_col": "किस तरह", "wallet_col": "खाता", "party_col": "व्यक्ति", "note_col": "नोट", "debit": "Money Out", "credit": "Money In", "account": "Account"
+    "date_col": "तारीख", "type_col": "किस तरह", "wallet_col": "खाता", "party_col": "व्यक्ति", "note_col": "नोट", "debit": "जावक", "credit": "आवक", "account": "Account"
   },
   "cat": {
-    "title": "रजिस्टर", "searchPh": "रजिस्टर खोजें…", "in": "पैसा आया", "out": "पैसा गया", "new": "नया रजिस्टर", "name": "नाम", "icon": "चित्र", "color": "रंग",
+    "title": "रजिस्टर", "searchPh": "रजिस्टर खोजें…", "in": "आवक", "out": "जावक", "new": "नया रजिस्टर", "name": "नाम", "icon": "चित्र", "color": "रंग",
     "parent": "किसके अंदर (ज़रूरी नहीं)", "none": "कोई नहीं", "hide": "छुपाएं", "show": "दिखाएं", "hidden": "छुपी हुई", "merge": "इसमें मिलाएं…", "mergeConfirm": "{from} की सब एंट्री {to} में डाल दें?",
     "mergeDone": "मिला दिया", "special": "उधार", "delete": "रजिस्टर हटाएं",
     "deleteConfirm": "क्या आप वाकई \"{name}\" को हटाना चाहते हैं? यह कचरा पेटी में 30 दिनों के लिए जाएगी।",
@@ -106,7 +108,7 @@
     "teamSoon": "हेल्पर और अकाउंटेंट अगले वर्शन में", "sync": "सिंक", "syncStatus": "{count, plural, =0 {सब सिंक हो गया} other {# एंट्री बाकी}}",
     "syncLocal": "इसी फ़ोन में सेव है। सर्वर जुड़ने पर क्लाउड सिंक चालू होगा।", "reset": "इस फ़ोन से सब डेटा हटाएं", "resetConfirm": "इस फ़ोन की सारी एंट्री हट जाएंगी। पक्का करने के लिए DELETE लिखें।",
     "demoReset": "डेमो टेस्ट अकाउंट लोड करें", "demoResetDesc": "टेस्टिंग के लिए सैंपल लेनदेन और ग्राहक फिर से लोड करें",
-    "shortcuts": "कीबोर्ड: I = पैसा आया, O = पैसा गया, / = खोजें"
+    "shortcuts": "कीबोर्ड: I = आवक, O = जावक, / = खोजें"
   },
   "bin": {
     "title": "कचरा पेटी (Recycle Bin)", "note": "हटाए गए लेनदेन और रजिस्टर स्थायी रूप से हटने से पहले 30 दिन यहाँ रहते हैं",
@@ -118,9 +120,9 @@
     "entryPermanentlyDeleted": "एंट्री हमेशा के लिए हटा दी गई", "categoryPermanentlyDeleted": "रजिस्टर हमेशा के लिए हटा दिया गया",
     "searchPh": "हटाए गए आइटम, नोट या रकम से खोजें…",
     "exportCSV": "CSV एक्सपोर्ट", "printPDF": "प्रिंट / PDF", "tableView": "तालिका दृश्य", "cardsView": "कार्ड दृश्य",
-    "allTypes": "सभी प्रकार", "allDirections": "सभी (Money In / Money Out)", "allExpiry": "सभी अवधियां",
+    "allTypes": "सभी प्रकार", "allDirections": "सभी (आवक / जावक)", "allExpiry": "सभी अवधियां",
     "expiringSoon": "जल्द समाप्त होने वाले (< 7 दिन)", "safeExpiry": "7+ दिन बाकी",
-    "colItem": "नाम / विवरण", "colCategory": "रजिस्टर", "colType": "रजिस्टर", "colDirection": "प्रकार (Money In / Money Out)", "colPaymentType": "प्रकार (Money In / Money Out)", "colAmount": "रकम",
+    "colItem": "नाम / विवरण", "colCategory": "रजिस्टर", "colType": "रजिस्टर", "colDirection": "प्रकार (आवक / जावक)", "colPaymentType": "प्रकार (आवक / जावक)", "colAmount": "रकम",
     "colDeleted": "हटाने की तारीख", "colExpires": "अवधि शेष", "colActions": "क्रियाएं",
     "selectedCount": "{count} चुने गए", "restoreSelected": "चुने हुए वापस लाएं", "deleteSelected": "हमेशा के लिए हटाएं",
     "bulkDeleteConfirm": "क्या आप चुने हुए {count} आइटम हमेशा के लिए हटाना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।",
@@ -133,7 +135,7 @@
     "pinTitle": "4 अंकों का PIN बनाएं", "pinConfirm": "PIN फिर से डालें", "pinMismatch": "PIN मेल नहीं खाया। फिर से डालें।",
     "bizType": "आपका धंधा क्या है?", "bizName": "दुकान / धंधे का नाम", "bizNamePh": "जैसे रमेश किराना स्टोर",
     "opening": "गल्ले में अभी कितने पैसे हैं?", "openingHint": "चाहें तो छोड़ दें, बाद में डाल सकते हैं",
-    "guideTitle": "चलिए पहली बिक्री डालें", "guideBody": "हरा \"पैसा आया\" बटन दबाएं।", "start": "शुरू करें",
+    "guideTitle": "चलिए पहली बिक्री डालें", "guideBody": "हरा \"आवक\" बटन दबाएं।", "start": "शुरू करें",
     "demoLogin": "एक-क्लिक डेमो लॉगिन", "demoLoginDesc": "किराना दुकान और पूरे बहीखाता डेटा के साथ तुरंत टेस्ट करें",
     "type": { "kirana": "किराना", "kapda": "कपड़ा / सिलाई", "hardware": "हार्डवेयर", "dairy": "डेयरी", "khana": "खाना / होटल", "seva": "सेवा", "kheti": "खेती", "other": "अन्य" },
     "invalidPhone": "कृपया 10 अंकों का मोबाइल नंबर डालें"

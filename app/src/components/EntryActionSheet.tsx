@@ -57,14 +57,12 @@ export function EntryActionSheet({
   const c = txn.categoryId ? maps.cats.get(txn.categoryId) : undefined
   const p = txn.partyId ? maps.parties.get(txn.partyId) : undefined
   const w = txn.accountId ? maps.accounts.get(txn.accountId) : undefined
-  const to = txn.toAccountId ? maps.accounts.get(txn.toAccountId) : undefined
-  const isTransfer = txn.direction === 'transfer'
-  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'No register'
+  const title = nm(c) || t('misc.noCategory') || 'No register'
   const sub = [
     formatDate(txn.date, lang),
     p?.name,
     txn.note,
-    !isTransfer && w && nm(w),
+    w && nm(w),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -86,13 +84,7 @@ export function EntryActionSheet({
 
         {/* Selected Entry Header Summary */}
         <div className="mb-4 flex items-center gap-3 rounded-2xl bg-neutral-100/70 p-3 dark:bg-[#2C2C2E]/60 border border-black/[0.04] dark:border-white/[0.06]">
-          {isTransfer ? (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#007AFF] text-white dark:bg-[#0A84FF] shadow-sm">
-              <ArrowLeftRight className="h-5 w-5 stroke-[2.2]" />
-            </div>
-          ) : (
-            <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="md" />
-          )}
+          <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="md" />
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
@@ -113,8 +105,8 @@ export function EntryActionSheet({
           <div className="shrink-0 text-right">
             <Money
               paise={txn.amount}
-              tone={isTransfer ? 'plain' : txn.direction === 'in' ? 'in' : 'out'}
-              arrow={!isTransfer}
+              tone={txn.direction === 'in' ? 'in' : 'out'}
+              arrow
               size="sm"
             />
           </div>
@@ -139,7 +131,7 @@ export function EntryActionSheet({
                 {t('entries.editFull') || 'Edit Entry'}
               </div>
               <div className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                Amount, date, wallet, photo
+                Amount, date, photo
               </div>
             </div>
           </button>
@@ -166,8 +158,8 @@ export function EntryActionSheet({
             </div>
           </button>
 
-          {/* Change Category (if not transfer) */}
-          {!isTransfer && onChangeCategory && (
+          {/* Change Category */}
+          {onChangeCategory && (
             <button
               type="button"
               onClick={() => {

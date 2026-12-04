@@ -7,15 +7,13 @@ export interface Filter {
   to?: string
   dir?: 'in' | 'out'
   cats: string[]
-  wallets: string[]
   parties: string[]
-  tags: string[]
   min?: number // paise
   max?: number
   q?: string
 }
 
-export const emptyFilter = (): Filter => ({ cats: [], wallets: [], parties: [], tags: [] })
+export const emptyFilter = (): Filter => ({ cats: [], parties: [] })
 
 export function parseFilter(sp: URLSearchParams): Filter {
   const list = (k: string) => (sp.get(k) ? sp.get(k)!.split(',').filter(Boolean) : [])
@@ -26,9 +24,7 @@ export function parseFilter(sp: URLSearchParams): Filter {
     to: sp.get('to') ?? undefined,
     dir: dir === 'in' || dir === 'out' ? dir : undefined,
     cats: list('cat'),
-    wallets: list('wallet'),
     parties: list('party'),
-    tags: list('tag'),
     min: n('min'),
     max: n('max'),
     q: sp.get('q') ?? undefined,
@@ -41,9 +37,7 @@ export function filterToParams(f: Filter): URLSearchParams {
   if (f.to) sp.set('to', f.to)
   if (f.dir) sp.set('dir', f.dir)
   if (f.cats.length) sp.set('cat', f.cats.join(','))
-  if (f.wallets.length) sp.set('wallet', f.wallets.join(','))
   if (f.parties.length) sp.set('party', f.parties.join(','))
-  if (f.tags.length) sp.set('tag', f.tags.join(','))
   if (f.min !== undefined) sp.set('min', String(f.min / 100))
   if (f.max !== undefined) sp.set('max', String(f.max / 100))
   if (f.q) sp.set('q', f.q)
@@ -53,7 +47,7 @@ export function filterToParams(f: Filter): URLSearchParams {
 export const filterHref = (f: Partial<Filter>) => `/entries?${filterToParams({ ...emptyFilter(), ...f }).toString()}`
 
 export function activeCount(f: Filter) {
-  return [f.from || f.to, f.dir, f.cats.length, f.wallets.length, f.parties.length, f.tags.length, f.min !== undefined || f.max !== undefined]
+  return [f.from || f.to, f.dir, f.cats.length, f.parties.length, f.min !== undefined || f.max !== undefined]
     .filter(Boolean).length
 }
 
@@ -67,15 +61,13 @@ export function applyFilter(txns: Txn[], f: Filter, ctx: { cats: Map<string, Cat
     if (f.to && t.date > f.to) return false
     if (f.dir && t.direction !== f.dir) return false
     if (catSet.size && (!t.categoryId || !catSet.has(t.categoryId))) return false
-    if (f.wallets.length && !(f.wallets.includes(t.accountId ?? '') || f.wallets.includes(t.toAccountId ?? ''))) return false
     if (f.parties.length && !f.parties.includes(t.partyId ?? '')) return false
-    if (f.tags.length && !f.tags.some((x) => t.tags.includes(x))) return false
     if (f.min !== undefined && t.amount < f.min) return false
     if (f.max !== undefined && t.amount > f.max) return false
     if (f.q) {
       const c = t.categoryId ? ctx.cats.get(t.categoryId) : undefined
       const p = t.partyId ? ctx.parties.get(t.partyId) : undefined
-      const hay = [t.note, t.tags.join(' '), c?.name_en, c?.name_hi, p?.name, p?.nameAlt, String(t.amount / 100)].filter(Boolean).join(' ')
+      const hay = [t.note, c?.name_en, c?.name_hi, p?.name, p?.nameAlt, String(t.amount / 100)].filter(Boolean).join(' ')
       if (!matches(hay, f.q)) return false
     }
     return true

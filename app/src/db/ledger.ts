@@ -25,21 +25,15 @@ export function buildLines(t: Txn, cat: Category | undefined, sys: SysAccounts):
     id: uuid(), businessId: t.businessId, txnId: t.id, date: t.date, accountId, partyId, debit, credit,
   })
   const a = t.amount
-  if (t.direction === 'transfer') {
-    return [line(t.toAccountId!, a, 0), line(t.accountId!, 0, a)]
-  }
   const special = cat?.special
   const party = t.partyId
+  const w = t.accountId!
   if (t.direction === 'in') {
-    if (t.onCredit) return [line(sys.receivable, a, 0, party), line(sys.income, 0, a)] // sold on udhaar
-    const w = t.accountId!
     if (special === 'udhaar_mila') return [line(w, a, 0), line(sys.receivable, 0, a, party)]
     if (special === 'udhaar_liya') return [line(w, a, 0), line(sys.payable, 0, a, party)]
     if (cat?.key === 'malik') return [line(w, a, 0), line(sys.equity, 0, a)]
     return [line(w, a, 0), line(sys.income, 0, a)]
   }
-  if (t.onCredit) return [line(sys.expense, a, 0), line(sys.payable, 0, a, party)] // bought on udhaar
-  const w = t.accountId!
   if (special === 'udhaar_diya') return [line(sys.receivable, a, 0, party), line(w, 0, a)]
   if (special === 'udhaar_chukaya') return [line(sys.payable, a, 0, party), line(w, 0, a)]
   if (cat?.key === 'ghar') return [line(sys.equity, a, 0), line(w, 0, a)] // owner drawings
@@ -47,8 +41,8 @@ export function buildLines(t: Txn, cat: Category | undefined, sys: SysAccounts):
 }
 
 const snapshot = (t: Txn): TxnSnapshot => ({
-  at: t.updatedAt, date: t.date, amount: t.amount, direction: t.direction as 'in' | 'out',
-  categoryId: t.categoryId ?? '', accountId: t.accountId, partyId: t.partyId, note: t.note, onCredit: t.onCredit,
+  at: t.updatedAt, date: t.date, amount: t.amount, direction: t.direction,
+  categoryId: t.categoryId ?? '', accountId: t.accountId, partyId: t.partyId, note: t.note,
 })
 
 /** Insert or update a transaction and regenerate its ledger lines atomically. Returns previous version (for undo). */
@@ -200,5 +194,5 @@ export function computeBalances(accounts: Account[], lines: LedgerLine[], asOf?:
 }
 
 /** Entries that count on the dashboard as money in / out: real wallet movement, not transfers. */
-export const isCashIn = (t: Txn) => t.direction === 'in' && !t.onCredit && !t.deletedAt
-export const isCashOut = (t: Txn) => t.direction === 'out' && !t.onCredit && !t.deletedAt
+export const isCashIn = (t: Txn) => t.direction === 'in' && !t.deletedAt
+export const isCashOut = (t: Txn) => t.direction === 'out' && !t.deletedAt

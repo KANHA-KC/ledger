@@ -18,17 +18,28 @@ import {
   Smartphone,
   Mail,
   AlertCircle,
+  Camera,
 } from 'lucide-react'
 import { db, getSetting, setSetting, uuid } from '../db/db'
 import { markDirty } from '../lib/sync'
 import type { Business, MemberRole, OrgMember } from '../db/types'
-import { isCloudEnabled, fetchOrgMembers, inviteMemberCloud, removeMemberCloud } from '../lib/supabase'
+import {
+  isCloudEnabled,
+  fetchCurrentProfile,
+  fetchOrgMembers,
+  inviteMemberCloud,
+  removeMemberCloud,
+  updateMyProfile,
+  updateOrgNameCloud,
+} from '../lib/supabase'
+import { readStoredAvatar, readStoredUserName, resizeAvatarFile, writeLocalProfile } from '../lib/avatar'
+import { getRole, isManager, roleIsCloudManaged, setRole } from '../lib/businesses'
+import { normalizePhone } from '../lib/auth'
 import { useToast } from '../store'
 import { TranslitInput } from './TranslitInput'
 import { Btn, Confirm, Field, Sheet, cx, inputCls } from './ui'
 import { AppleSegmentedControl } from './apple/AppleSegmentedControl'
 
-const ORG_MEMBERS_KEY = 'org_members'
 
 export function ProfileOrgSheet({
   open,
@@ -49,8 +60,10 @@ export function ProfileOrgSheet({
 
   // User Profile State
   const [userName, setUserName] = useState('Dilip Chandravanshi')
+  const [userAvatar, setUserAvatar] = useState('')
   const [userRole, setUserRole] = useState<MemberRole>('admin')
   const [companyName, setCompanyName] = useState(business.name)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
 
   // Team Members State
   const [members, setMembers] = useState<OrgMember[]>([])
@@ -62,23 +75,34 @@ export function ProfileOrgSheet({
   const [deleteTarget, setDeleteTarget] = useState<OrgMember | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
-  const isAdmin = userRole === 'admin' || userRole === 'owner'
+  const isAdmin = isManager(userRole)
+  // Signed in to the cloud: your role in this shop comes from the server and cannot be changed here.
+  const cloudManaged = roleIsCloudManaged(business)
+  // The offline team list is kept per shop (per org once it is on the cloud).
+  const ORG_MEMBERS_KEY = `org_members_${business.orgId ?? business.id}`
 
   // Load initial profile and team members from storage / cloud
   useEffect(() => {
     if (!open) return
 
-    try {
-      const storedName = localStorage.getItem('hisaab_user_name') || 'Dilip Chandravanshi'
-      const storedRole = (localStorage.getItem('hisaab_user_role') as MemberRole) || 'admin'
-      setUserName(storedName)
-      setUserRole(storedRole)
-      setCompanyName(business.name)
-    } catch {
-      /* ignore */
-    }
+    setUserName(readStoredUserName())
+    setUserAvatar(readStoredAvatar())
+    setUserRole(getRole(business.id))
+    setCompanyName(business.name)
 
     ;(async () => {
+      if (isCloudEnabled()) {
+        try {
+          const prof = await fetchCurrentProfile()
+          if (prof) {
+            setUserName(prof.name)
+            setUserAvatar(prof.avatarUrl)
+            writeLocalProfile({ name: prof.name, avatarUrl: prof.avatarUrl })
+          }
+        } catch {
+          /* ignore */
+        }
+      }
       if (business.orgId && isCloudEnabled()) {
         try {
           const cloudData = await fetchOrgMembers(business.orgId)
@@ -87,6 +111,7 @@ export function ProfileOrgSheet({
               id: m.userId,
               name: m.name,
               phone: m.phone,
+              avatarUrl: m.avatarUrl,
               role: m.role,
               addedAt: new Date().toISOString(),
               isCurrentUser: m.isCurrentUser,
@@ -95,9 +120,10 @@ export function ProfileOrgSheet({
             const currentMem = cloudData.members.find((m) => m.isCurrentUser)
             if (currentMem) {
               setUserName(currentMem.name)
+              if (currentMem.avatarUrl) setUserAvatar(currentMem.avatarUrl)
               setUserRole(currentMem.role)
-              localStorage.setItem('hisaab_user_name', currentMem.name)
-              localStorage.setItem('hisaab_user_role', currentMem.role)
+              writeLocalProfile({ name: currentMem.name, avatarUrl: currentMem.avatarUrl || undefined })
+              setRole(business.id, currentMem.role)
             }
             return
           }
@@ -150,14 +176,20 @@ export function ProfileOrgSheet({
 
     setIsSaving(true)
     try {
-      // 1. Update localStorage
-      localStorage.setItem('hisaab_user_name', userName.trim())
-      localStorage.setItem('hisaab_user_role', userRole)
+      // 1. Update localStorage & cloud profile (name + avatar)
+      writeLocalProfile({ name: userName.trim(), avatarUrl: userAvatar })
+      if (!cloudManaged) setRole(business.id, userRole)
+      if (isCloudEnabled()) {
+        await updateMyProfile({ name: userName.trim(), avatarUrl: userAvatar })
+      }
 
-      // 2. If Admin, update business name in database
+      // 2. If Admin, update business/org name in Dexie & Supabase
       if (isAdmin && companyName.trim() !== business.name) {
         await db.businesses.update(business.id, { name: companyName.trim() })
         await markDirty('businesses', business.id, business.id)
+        if (isCloudEnabled()) {
+          await updateOrgNameCloud(business.orgId, business.id, companyName.trim())
+        }
       }
 
       // 3. Update current user entry in team members
@@ -190,14 +222,20 @@ export function ProfileOrgSheet({
       return
     }
 
-    if (business.orgId && isCloudEnabled() && newMemberPhone.trim()) {
+    const digits = newMemberPhone.replace(/\D/g, '').slice(-10)
+    if (isCloudEnabled() && business.orgId && digits.length !== 10) {
+      toast({ text: 'Enter their 10-digit mobile number (it is their login)', tone: 'info' })
+      return
+    }
+    const mobile = digits.length === 10 ? normalizePhone(digits) : ''
+    if (business.orgId && isCloudEnabled() && mobile) {
       try {
-        const r = await inviteMemberCloud(business.orgId, newMemberPhone.trim(), newMemberRole, newMemberPassword, newMemberName.trim())
+        const r = await inviteMemberCloud(business.orgId, mobile, newMemberRole, newMemberPassword, newMemberName.trim())
         setNewMemberPassword('')
         toast({
           text: r.created
-            ? `${newMemberPhone.trim()} can now sign in with the password you set.`
-            : `${newMemberPhone.trim()} already had an account. Added to this shop.`,
+            ? `${mobile} can now sign in with this mobile number and the password you set.`
+            : `${mobile} already had an account. Added to this shop.`,
           tone: 'ok',
         })
       } catch (err: any) {
@@ -210,7 +248,7 @@ export function ProfileOrgSheet({
     const newMember: OrgMember = {
       id: uuid(),
       name: newMemberName.trim(),
-      phone: newMemberPhone.trim() || undefined,
+      phone: mobile ? mobile.replace(/^\+91/, '+91 ') : newMemberPhone.trim() || undefined,
       role: newMemberRole,
       addedAt: new Date().toISOString(),
     }
@@ -236,12 +274,11 @@ export function ProfileOrgSheet({
     setMembers(updated)
     await setSetting(ORG_MEMBERS_KEY, updated)
 
-    // If changing current user's role
+    // If changing current user's role (device-only shops; cloud roles are set by the server)
     const member = members.find((m) => m.id === memberId)
-    if (member?.isCurrentUser || member?.name === userName) {
+    if (!cloudManaged && (member?.isCurrentUser || member?.name === userName)) {
       setUserRole(role)
-      localStorage.setItem('hisaab_user_role', role)
-      window.dispatchEvent(new Event('registerbook_user_updated'))
+      setRole(business.id, role)
     }
 
     toast({ text: 'Member role updated', tone: 'info' })
@@ -268,10 +305,11 @@ export function ProfileOrgSheet({
 
   // Switch Active Persona/User
   const handleSwitchToMember = (m: OrgMember) => {
+    if (cloudManaged) return // a real login decides who you are
     setUserName(m.name)
     setUserRole(m.role)
     localStorage.setItem('hisaab_user_name', m.name)
-    localStorage.setItem('hisaab_user_role', m.role)
+    setRole(business.id, m.role)
 
     // Update isCurrentUser flag
     const updated = members.map((mem) => ({
@@ -288,10 +326,26 @@ export function ProfileOrgSheet({
     })
   }
 
+  const handleAvatarPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploadingAvatar(true)
+    try {
+      const dataUrl = await resizeAvatarFile(file)
+      setUserAvatar(dataUrl)
+    } catch (err) {
+      toast({ text: err instanceof Error ? err.message : 'Could not read image', tone: 'info' })
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
   const getRoleLabel = (role: MemberRole) => {
     switch (role) {
+      case 'owner':
       case 'admin':
-        return 'Admin / Owner'
+        return 'Admin'
       case 'editor':
         return 'Editor (Data Entry)'
       case 'viewer':
@@ -301,6 +355,7 @@ export function ProfileOrgSheet({
 
   const getRoleBadge = (role: MemberRole) => {
     switch (role) {
+      case 'owner':
       case 'admin':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-700 dark:text-purple-300 border border-purple-500/20">
@@ -374,23 +429,39 @@ export function ProfileOrgSheet({
         {/* TAB 1: PROFILE & COMPANY INFO */}
         {tab === 'profile' && (
           <div className="space-y-4">
-            {/* Active User Persona Banner */}
-            <div className="flex items-center justify-between rounded-2xl border border-black/[0.06] bg-neutral-50 p-3.5 dark:border-white/[0.08] dark:bg-[#2C2C2E]/60">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#007AFF] text-base font-extrabold text-white shadow-sm">
-                  {userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U'}
+            {/* Active User Persona Banner + Profile Picture Picker */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-neutral-50 p-3.5 dark:border-white/[0.08] dark:bg-[#2C2C2E]/60">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#007AFF] text-base font-extrabold text-white shadow-sm">
+                  {userAvatar ? (
+                    <img src={userAvatar} alt={userName} className="h-full w-full object-cover" />
+                  ) : (
+                    userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U'
+                  )}
                 </div>
-                <div>
-                  <div className="text-sm font-bold text-neutral-900 dark:text-white">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-neutral-900 dark:text-white">
                     {userName}
                   </div>
                   <div className="mt-0.5">{getRoleBadge(userRole)}</div>
                 </div>
               </div>
-
-              <span className="text-[11px] font-semibold text-neutral-400">
-                Active User
-              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <label className="apple-press inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#007AFF]/10 px-2.5 text-xs font-semibold text-[#007AFF] hover:bg-[#007AFF]/15 dark:bg-[#0A84FF]/15 dark:text-[#0A84FF]">
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>{uploadingAvatar ? 'Loading…' : userAvatar ? 'Change' : 'Photo'}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={handleAvatarPick} disabled={uploadingAvatar} />
+                </label>
+                {userAvatar && (
+                  <button
+                    type="button"
+                    onClick={() => setUserAvatar('')}
+                    className="apple-press h-8 rounded-lg px-2 text-xs font-semibold text-neutral-500 hover:bg-neutral-200/70 dark:hover:bg-neutral-700"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Field: Your Full Name */}
@@ -467,12 +538,13 @@ export function ProfileOrgSheet({
                   },
                 ].map((r) => {
                   const Icon = r.icon
-                  const active = userRole === r.id
+                  const active = userRole === r.id || (r.id === 'admin' && userRole === 'owner')
                   return (
                     <button
                       key={r.id}
                       type="button"
-                      onClick={() => setUserRole(r.id)}
+                      disabled={cloudManaged}
+                      onClick={() => !cloudManaged && setUserRole(r.id)}
                       className={`apple-press flex flex-col items-center justify-center gap-1 rounded-2xl border p-3 text-center transition-all ${
                         active
                           ? 'border-[#007AFF] bg-[#007AFF]/10 shadow-sm ring-2 ring-[#007AFF]'
@@ -498,8 +570,8 @@ export function ProfileOrgSheet({
         {tab === 'team' && (
           <div className="space-y-4">
             {/* Header with Permissions Summary & Add Button */}
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
                   Organization Members
                 </h3>
@@ -514,13 +586,13 @@ export function ProfileOrgSheet({
                 <button
                   type="button"
                   onClick={() => setShowAddMember(!showAddMember)}
-                  className="apple-press inline-flex items-center gap-1.5 rounded-full bg-[#007AFF] px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#0066CC]"
+                  className="apple-press inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#007AFF] px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0066CC]"
                 >
-                  <UserPlus className="h-3.5 w-3.5" />
+                  <UserPlus className="h-3.5 w-3.5 shrink-0" />
                   <span>Add Person</span>
                 </button>
               ) : (
-                <span className="rounded-full bg-neutral-200/60 px-2.5 py-1 text-[11px] font-semibold text-neutral-500 dark:bg-neutral-800">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-neutral-200/60 px-2.5 py-1 text-[11px] font-semibold text-neutral-500 dark:bg-neutral-800">
                   Admin Only to Add
                 </span>
               )}
@@ -552,14 +624,20 @@ export function ProfileOrgSheet({
                     />
                   </Field>
 
-                  <Field label={isCloudEnabled() ? 'Email (their login)' : 'Phone / Mobile (Optional)'}>
-                    <input
-                      type={isCloudEnabled() ? 'email' : 'tel'}
-                      value={newMemberPhone}
-                      onChange={(e) => setNewMemberPhone(e.target.value)}
-                      placeholder={isCloudEnabled() ? 'rahul@example.com' : '+91 9876543210'}
-                      className={inputCls}
-                    />
+                  <Field label={isCloudEnabled() ? 'Mobile number (their login)' : 'Phone / Mobile (Optional)'}>
+                    <div className="flex gap-2">
+                      <div className="flex min-h-[46px] items-center rounded-xl border border-black/10 bg-neutral-100 px-3 text-sm font-bold text-neutral-700 dark:border-white/10 dark:bg-neutral-800 dark:text-neutral-300">+91</div>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        maxLength={10}
+                        value={newMemberPhone}
+                        onChange={(e) => setNewMemberPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="98xxxxxxxx"
+                        className={inputCls}
+                      />
+                    </div>
                   </Field>
                 </div>
 
@@ -642,8 +720,12 @@ export function ProfileOrgSheet({
                   >
                     {/* Left: Avatar & Member Info */}
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-neutral-200 to-neutral-300 text-sm font-bold text-neutral-700 dark:from-neutral-700 dark:to-neutral-600 dark:text-neutral-100 shadow-sm">
-                        {m.name.trim() ? m.name.trim().charAt(0).toUpperCase() : 'U'}
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-tr from-neutral-200 to-neutral-300 text-sm font-bold text-neutral-700 dark:from-neutral-700 dark:to-neutral-600 dark:text-neutral-100 shadow-sm">
+                        {m.avatarUrl ? (
+                          <img src={m.avatarUrl} alt={m.name} className="h-full w-full object-cover" />
+                        ) : (
+                          m.name.trim() ? m.name.trim().charAt(0).toUpperCase() : 'U'
+                        )}
                       </div>
 
                       <div className="min-w-0 flex-1">
@@ -678,7 +760,7 @@ export function ProfileOrgSheet({
                     {/* Right: Actions */}
                     <div className="flex items-center gap-1.5 shrink-0">
                       {/* Switch Active User button */}
-                      {!isCurrent && (
+                      {!isCurrent && !cloudManaged && (
                         <button
                           type="button"
                           onClick={() => handleSwitchToMember(m)}
@@ -691,7 +773,7 @@ export function ProfileOrgSheet({
                       )}
 
                       {/* Admin role change control */}
-                      {isAdmin ? (
+                      {isAdmin && !cloudManaged ? (
                         <select
                           value={m.role}
                           onChange={(e) => handleChangeMemberRole(m.id, e.target.value as MemberRole)}

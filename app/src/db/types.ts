@@ -27,6 +27,7 @@ export interface OrgMember {
   name: string
   phone?: string
   email?: string
+  avatarUrl?: string
   role: MemberRole
   addedAt: string
   isCurrentUser?: boolean
@@ -113,7 +114,6 @@ export interface TxnSnapshot {
   accountId: string | null
   partyId: string | null
   note: string
-  onCredit: boolean
 }
 
 export interface Txn {
@@ -122,14 +122,11 @@ export interface Txn {
   orgId?: string
   date: string // YYYY-MM-DD (local)
   amount: number // paise
-  direction: Direction | 'transfer'
-  categoryId: string | null // null for transfers
-  accountId: string | null // wallet; null when onCredit
-  toAccountId?: string | null // transfers only
+  direction: Direction
+  categoryId: string | null
+  accountId: string | null // default cash account for double-entry ledger lines
   partyId: string | null
-  onCredit: boolean // sale/purchase on udhaar: no wallet movement
   note: string
-  tags: string[]
   photoId?: string | null
   /** Values of the category's custom fields, by field id. Photo / file fields hold a photo id. */
   extra?: Record<string, string>

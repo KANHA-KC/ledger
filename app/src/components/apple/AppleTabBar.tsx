@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
@@ -9,83 +9,87 @@ import {
   BookOpen,
   Plus,
   BarChart3,
-  Tags,
+  BookCopy,
   ArrowDownLeft,
   ArrowUpRight,
   X,
-  User,
 } from 'lucide-react'
-import { useData } from '../../store'
 import { CategoryNav } from '../CategoryNav'
-import { BrandMark } from '../Brand'
+import { BusinessSwitcher } from '../BusinessSwitcher'
+import { useData } from '../../store'
 
 export function AppleTabBar() {
   const pathname = usePathname()
   const router = useRouter()
   const { t } = useTranslation()
-  const { business } = useData()
+  const { maps } = useData()
   const [showAddMenu, setShowAddMenu] = useState(false)
-  // Escape closes the quick-add sheet, like the other sheets.
+  const [showRegisters, setShowRegisters] = useState(false)
+
+  // If the user is viewing a register (/category/<id>), quick-add pre-selects that register.
+  const catMatch = pathname.match(/^\/category\/([^/]+)\/?$/)
+  let activeCatId: string | null = null
+  if (catMatch) {
+    try {
+      activeCatId = decodeURIComponent(catMatch[1])
+    } catch {
+      activeCatId = catMatch[1]
+    }
+  }
+  const activeCat = activeCatId ? maps.cats.get(activeCatId) : undefined
+  const scopedCat = activeCat && !activeCat.deletedAt ? activeCat : undefined
+  const addHref = (dir: 'in' | 'out') =>
+    scopedCat?.direction === dir ? `/add/${dir}?cat=${encodeURIComponent(scopedCat.id)}` : `/add/${dir}`
+
+  // Close open mobile sheets on Escape or navigation.
   useEffect(() => {
-    if (!showAddMenu) return
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && setShowAddMenu(false)
+    if (!showAddMenu && !showRegisters) return
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowAddMenu(false)
+        setShowRegisters(false)
+      }
+    }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [showAddMenu])
+  }, [showAddMenu, showRegisters])
 
-  const businessName = business?.name || 'RegisterBook'
-  const avatarInitial = businessName.trim() ? businessName.trim().charAt(0).toUpperCase() : 'H'
+  useEffect(() => {
+    setShowAddMenu(false)
+    setShowRegisters(false)
+  }, [pathname])
 
-  // Don't show bottom bar on add entry page to give full room to numpad & direct focus
-  const isAddPage = pathname.startsWith('/add')
 
   const navItems = [
     { href: '/', label: t('nav.home') || 'Home', icon: Home, match: (p: string) => p === '/' },
     { href: '/entries', label: t('nav.entries') || 'Entries', icon: BookOpen, match: (p: string) => p.startsWith('/entries') },
-    // Center add button is rendered separately
-    { href: '/reports', label: t('nav.reports') || 'Reports', icon: BarChart3, match: (p: string) => p.startsWith('/reports') },
-    {
-      href: '/more',
-      label: t('nav.profile') || 'Profile',
-      match: (p: string) => p.startsWith('/more') || p.startsWith('/categories'),
-      customIcon: (active: boolean) => (
-        <div
-          className={`relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#007AFF] text-[10px] font-bold leading-none text-white shadow-sm transition-all ${
-            active ? 'ring-2 ring-[#007AFF] dark:ring-[#0A84FF]' : 'opacity-85'
-          }`}
-        >
-          {avatarInitial || <User className="h-3 w-3 text-white" />}
-          <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-[#34C759] ring-1 ring-white dark:ring-[#1C1C1E]" />
-        </div>
-      ),
-    },
+    // Reports now live inside Profile, and Profile is the avatar at the top right of the header.
   ]
 
   const sidebarItems = [
     { href: '/', label: t('nav.home') || 'Home', icon: Home, match: (p: string) => p === '/' },
     { href: '/entries', label: t('nav.entries') || 'Entries', icon: BookOpen, match: (p: string) => p.startsWith('/entries') },
     { href: '/reports', label: t('nav.reports') || 'Reports', icon: BarChart3, match: (p: string) => p.startsWith('/reports') },
-    { href: '/categories', label: t('nav.categories') || 'Registers', icon: Tags, match: (p: string) => p.startsWith('/categories') },
+    { href: '/categories', label: t('nav.categories') || 'Registers', icon: BookCopy, match: (p: string) => p.startsWith('/categories') },
   ]
 
   return (
     <>
-      {/* Desktop Sidebar (macOS style) */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-black/[0.06] bg-white/70 p-4 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#1C1C1E]/80 md:flex">
-        {/* Brand */}
-        <BrandMark size={40} sub="Business Ledger" className="mb-6 gap-3 px-2 pt-2" />
+      {/* Desktop Sidebar Drawer (macOS style, docked below full-width top bar) */}
+      <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 flex-col border-r border-black/[0.06] bg-white/70 p-4 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#1C1C1E]/80 md:flex">
+        <BusinessSwitcher variant="sidebar" />
 
         {/* Quick Add Buttons on Desktop */}
         <div className="mb-6 grid grid-cols-2 gap-2">
           <button
-            onClick={() => router.push('/add/in')}
+            onClick={() => router.push(addHref('in'))}
             className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#34C759] text-sm font-bold text-white shadow-sm"
           >
             <ArrowDownLeft className="h-4 w-4 stroke-[2.5]" />
             <span>{t('act.in') || 'Money In'}</span>
           </button>
           <button
-            onClick={() => router.push('/add/out')}
+            onClick={() => router.push(addHref('out'))}
             className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#FF3B30] text-sm font-bold text-white shadow-sm"
           >
             <ArrowUpRight className="h-4 w-4 stroke-[2.5]" />
@@ -125,67 +129,109 @@ export function AppleTabBar() {
         </div>
       </aside>
 
-      {/* Mobile Floating Island Tab Bar (iOS Style) */}
-      {!isAddPage && (
-        <nav
-          aria-label="Mobile Navigation"
-          className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-black/[0.08] bg-white/85 p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.15)] backdrop-blur-2xl transition-all dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 md:hidden"
-        >
-          {/* Left 2 tabs */}
-          {navItems.slice(0, 2).map((item) => {
-            const active = item.match(pathname)
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`apple-press flex flex-col items-center justify-center rounded-full px-4 py-1.5 transition-colors ${
-                  active ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#8E8E93] hover:text-black dark:text-[#A1A1A6] dark:hover:text-white'
-                }`}
-              >
-                {item.customIcon ? (
-                  item.customIcon(active)
-                ) : Icon ? (
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
-                ) : null}
-                <span className="text-[10px] font-semibold tracking-tight">{item.label}</span>
-              </Link>
-            )
-          })}
+      {/* Soft progressive blur scrim behind bottom dock (and Save bar on /add/*) */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-x-0 bottom-0 z-[15] bg-gradient-to-t from-[#F2F2F7]/95 via-[#F2F2F7]/70 to-transparent backdrop-blur-md [mask-image:linear-gradient(to_top,black_60%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_top,black_60%,transparent_100%)] dark:from-black/95 dark:via-black/70 md:hidden ${
+          pathname.startsWith('/add')
+            ? 'h-[calc(11.75rem+env(safe-area-inset-bottom,0px))]'
+            : 'h-[calc(6.75rem+env(safe-area-inset-bottom,0px))]'
+        }`}
+      />
 
-          {/* Center Quick Add Floating Button */}
+      {/* Mobile Floating Island Tab Bar + Detached Quick Add Button (iOS Style) */}
+      <div className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-40 mx-auto flex max-w-[400px] items-center gap-2.5 md:hidden">
+          <nav
+            aria-label="Mobile Navigation"
+            className="pointer-events-auto grid h-[60px] min-w-0 flex-1 grid-cols-3 items-center gap-1 rounded-full border border-black/[0.06] bg-white/85 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.12),0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-inset ring-white/80 backdrop-blur-2xl backdrop-saturate-150 transition-all dark:border-white/[0.1] dark:bg-[#1C1C1E]/85 dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] dark:ring-white/[0.06]"
+          >
+            {navItems.map((item) => {
+              const active = !showRegisters && item.match(pathname)
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setShowRegisters(false)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`apple-press select-none [-webkit-touch-callout:none] flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-full px-2 transition-colors ${
+                    active
+                      ? 'bg-[#007AFF]/[0.12] text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]'
+                      : 'text-[#6E6E73] [@media(hover:hover)]:hover:bg-black/[0.04] [@media(hover:hover)]:hover:text-neutral-900 dark:text-[#A1A1A6] dark:[@media(hover:hover)]:hover:bg-white/[0.06] dark:[@media(hover:hover)]:hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-[19px] w-[19px] shrink-0" strokeWidth={active ? 2.4 : 1.9} />
+                  <span className="truncate text-[11px] font-semibold leading-none tracking-[-0.01em]">
+                    {item.label}
+                  </span>
+                </Link>
+              )
+            })}
+
+            {(() => {
+              const registersActive =
+                showRegisters || pathname.startsWith('/categories') || pathname.startsWith('/category')
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddMenu(false)
+                    setShowRegisters((v) => !v)
+                  }}
+                  aria-label={t('nav.categories') || 'Registers'}
+                  aria-expanded={showRegisters}
+                  aria-current={
+                    pathname.startsWith('/categories') || pathname.startsWith('/category')
+                      ? 'page'
+                      : undefined
+                  }
+                  className={`apple-press select-none [-webkit-touch-callout:none] flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-full px-2 transition-colors ${
+                    registersActive
+                      ? 'bg-[#007AFF]/[0.12] text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]'
+                      : 'text-[#6E6E73] [@media(hover:hover)]:hover:bg-black/[0.04] [@media(hover:hover)]:hover:text-neutral-900 dark:text-[#A1A1A6] dark:[@media(hover:hover)]:hover:bg-white/[0.06] dark:[@media(hover:hover)]:hover:text-white'
+                  }`}
+                >
+                  <BookCopy className="h-[19px] w-[19px] shrink-0" strokeWidth={registersActive ? 2.4 : 1.9} />
+                  <span className="truncate text-[11px] font-semibold leading-none tracking-[-0.01em]">
+                    {t('nav.categories') || 'Registers'}
+                  </span>
+                </button>
+              )
+            })()}
+          </nav>
+
+          {/* Separate Quick Add Floating Button (right, outside the dock) */}
           <button
-            onClick={() => setShowAddMenu(true)}
+            onClick={() => {
+              setShowRegisters(false)
+              if (scopedCat) {
+                setShowAddMenu(false)
+                router.push(addHref(scopedCat.direction))
+                return
+              }
+              setShowAddMenu((v) => !v)
+            }}
             type="button"
             aria-label="Add transaction"
-            className="apple-press mx-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#007AFF] text-white shadow-[0_4px_14px_rgba(0,122,255,0.4)]"
+            aria-expanded={scopedCat ? undefined : showAddMenu}
+            className="pointer-events-auto apple-press select-none [-webkit-touch-callout:none] flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#1A88FF] to-[#0066E6] text-white shadow-[0_8px_24px_rgba(0,122,255,0.4),0_2px_6px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.32)] ring-1 ring-[#0066E6]/20"
           >
-            <Plus className="h-6 w-6 stroke-[2.5]" />
+            <Plus
+              className={`h-6 w-6 stroke-[2.5] transition-transform duration-200 ${
+                showAddMenu ? 'rotate-45' : ''
+              }`}
+            />
           </button>
+      </div>
 
-          {/* Right 2 tabs */}
-          {navItems.slice(2).map((item) => {
-            const active = item.match(pathname)
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`apple-press flex flex-col items-center justify-center rounded-full px-4 py-1.5 transition-colors ${
-                  active ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#8E8E93] hover:text-black dark:text-[#A1A1A6] dark:hover:text-white'
-                }`}
-              >
-                {item.customIcon ? (
-                  item.customIcon(active)
-                ) : Icon ? (
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
-                ) : null}
-                <span className="text-[10px] font-semibold tracking-tight">{item.label}</span>
-              </Link>
-            )
-          })}
-        </nav>
-      )}
+      {/* Mobile Bottom Drawer for Registers */}
+      <RegistersBottomDrawer
+        open={showRegisters}
+        onClose={() => setShowRegisters(false)}
+        title={t('nav.categories') || 'Registers'}
+        manageLabel={t('add.moreCategories') || 'Manage'}
+        closeLabel={t('act.close') || 'Close'}
+      />
 
       {/* iOS Action Sheet for Quick Add */}
       {showAddMenu && (
@@ -197,7 +243,7 @@ export function AppleTabBar() {
           onClick={() => setShowAddMenu(false)}
         >
           <div
-            className="apple-card mx-auto mb-6 w-[92%] max-w-sm rounded-[28px] p-4 shadow-2xl dark:bg-[#1C1C1E] border border-black/5 dark:border-white/10"
+            className="apple-card mx-auto mb-[max(1.5rem,env(safe-area-inset-bottom,0px))] w-[92%] max-w-sm rounded-[28px] p-4 shadow-2xl dark:bg-[#1C1C1E] border border-black/5 dark:border-white/10"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Grab handle */}
@@ -207,7 +253,6 @@ export function AppleTabBar() {
               <h3 className="apple-headline text-neutral-900 dark:text-white">
                 New Transaction / नया हिसाब
               </h3>
-              <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Choose money direction</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -222,7 +267,6 @@ export function AppleTabBar() {
                   <ArrowDownLeft className="h-6 w-6 stroke-[3]" />
                 </div>
                 <span className="text-base font-bold">{t('act.in') || 'Money In'}</span>
-                <span className="text-[11px] opacity-90">बिक्री / आमदनी</span>
               </button>
 
               <button
@@ -236,7 +280,6 @@ export function AppleTabBar() {
                   <ArrowUpRight className="h-6 w-6 stroke-[3]" />
                 </div>
                 <span className="text-base font-bold">{t('act.out') || 'Money Out'}</span>
-                <span className="text-[11px] opacity-90">खर्च / भुगतान</span>
               </button>
             </div>
 
@@ -250,5 +293,141 @@ export function AppleTabBar() {
         </div>
       )}
     </>
+  )
+}
+
+/** Edge-to-edge mobile bottom drawer for Registers with slide-up motion and swipe-to-dismiss. */
+function RegistersBottomDrawer({
+  open,
+  onClose,
+  title,
+  manageLabel,
+  closeLabel,
+}: {
+  open: boolean
+  onClose: () => void
+  title: string
+  manageLabel: string
+  closeLabel: string
+}) {
+  const [mounted, setMounted] = useState(open)
+  const [visible, setVisible] = useState(false)
+  const [dragY, setDragY] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const dragStart = useRef<{ y: number; t: number; dy: number } | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      setDragY(0)
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setVisible(true))
+      })
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+      }
+    }
+    setVisible(false)
+    setDragging(false)
+    const timer = setTimeout(() => {
+      setMounted(false)
+      setDragY(0)
+    }, 280)
+    return () => clearTimeout(timer)
+  }, [open])
+
+  useEffect(() => {
+    if (!mounted) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [mounted])
+
+  if (!mounted) return null
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return
+    dragStart.current = { y: e.touches[0].clientY, t: performance.now(), dy: 0 }
+    setDragging(true)
+  }
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (!dragStart.current || e.touches.length !== 1) return
+    const dy = Math.max(0, e.touches[0].clientY - dragStart.current.y)
+    dragStart.current.dy = dy
+    setDragY(dy)
+  }
+
+  const onTouchEnd = () => {
+    if (!dragStart.current) return
+    const { t, dy } = dragStart.current
+    const elapsed = Math.max(1, performance.now() - t)
+    const velocity = dy / elapsed
+    dragStart.current = null
+    setDragging(false)
+    if (dy > 80 || velocity > 0.45) {
+      onClose()
+    } else {
+      setDragY(0)
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-sm transition-opacity duration-[260ms] md:hidden"
+      style={{ opacity: visible ? 1 : 0 }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-[28px] border-t border-black/[0.08] bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.2)] dark:border-white/[0.12] dark:bg-[#1C1C1E]"
+        style={{
+          transform: visible ? `translateY(${dragY}px)` : 'translateY(100%)',
+          transition: dragging ? 'none' : 'transform 280ms var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1))',
+        }}
+      >
+        {/* Drag handle & sticky drawer header */}
+        <div
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          onTouchCancel={onTouchEnd}
+          className="shrink-0 select-none [-webkit-touch-callout:none] touch-none border-b border-black/[0.06] px-4 pb-3 pt-2.5 dark:border-white/[0.08]"
+        >
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300 dark:bg-neutral-600" />
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h3 className="apple-headline text-neutral-900 dark:text-white">{title}</h3>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/categories"
+                onClick={onClose}
+                className="apple-press rounded-full bg-[#007AFF]/10 px-3 py-1.5 text-xs font-semibold text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]"
+              >
+                {manageLabel}
+              </Link>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={closeLabel}
+                className="apple-press flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 dark:bg-[#2C2C2E] dark:text-neutral-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+          <CategoryNav onNavigate={onClose} />
+        </div>
+      </div>
+    </div>
   )
 }

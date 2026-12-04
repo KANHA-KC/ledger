@@ -23,7 +23,7 @@ export function Lock({
   const [err, setErr] = useState('')
   const [mode, setMode] = useState<'pin' | 'otp' | 'newPin'>('pin')
   const [otp, setOtp] = useState('')
-  // Forgot-PIN re-verifies with the same method the user signed in with (email or phone).
+  // Forgot-PIN re-verifies with the account's mobile number (or its email if it has no mobile).
   const [contact, setContact] = useState<{ value: string; method: LoginMethod }>({ value: phone, method: 'phone' })
   const [leaving, setLeaving] = useState(false)
 
@@ -65,7 +65,12 @@ export function Lock({
                 setMode('otp')
                 getCurrentCloudUser()
                   .then((u) => {
-                    const c = u?.email ? { value: u.email, method: 'email' as const } : { value: phone, method: 'phone' as const }
+                    const mobile = (u?.phone || phone || '').replace(/\D/g, '').slice(-10)
+                    const c = mobile
+                      ? { value: mobile, method: 'phone' as const }
+                      : u?.email
+                        ? { value: u.email, method: 'email' as const }
+                        : { value: phone, method: 'phone' as const }
                     setContact(c)
                     return sendOtp(c.value, c.method)
                   })
@@ -109,7 +114,7 @@ export function Lock({
               {t('onb.otpTitle') || 'Verify Phone'}
             </h1>
             <p className="mb-4 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-              {contact.method === 'email' ? `Code sent to ${contact.value}` : t('onb.otpSent', { phone: '+91 ' + phone }) || `Code sent to +91 ${phone}`}
+              {contact.method === 'email' ? `Code sent to ${contact.value}` : t('onb.otpSent', { phone: '+91 ' + contact.value }) || `Code sent to +91 ${contact.value}`}
             </p>
           </div>
 

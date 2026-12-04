@@ -2,10 +2,10 @@
 
 import { useParams, useNavigate } from '../lib/navigation'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, Phone, MessageCircle, ArrowDownLeft, ArrowUpRight, Check } from 'lucide-react'
+import { Phone, MessageCircle, ArrowDownLeft, ArrowUpRight, Check } from 'lucide-react'
 import { useData } from '../store'
-import { formatDate, money, goBack } from '../lib/format'
-import { Btn, CatIcon, Empty, Money } from '../components/ui'
+import { formatDate, money } from '../lib/format'
+import { BackButton, Btn, CatIcon, Empty, Money } from '../components/ui'
 
 function reminderLink(phone: string, text: string) {
   const p = phone.replace(/\D/g, '')
@@ -21,8 +21,11 @@ export function PartyDetail() {
 
   if (!p) {
     return (
-      <div className="apple-card p-12 text-center">
-        <Empty icon="Search" title="Party Not Found" />
+      <div className="space-y-4">
+        <BackButton />
+        <div className="apple-card p-12 text-center">
+          <Empty icon="Search" title="Party Not Found" />
+        </div>
       </div>
     )
   }
@@ -69,14 +72,7 @@ export function PartyDetail() {
     <div className="space-y-4">
       {/* iOS Contact Header */}
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => goBack(nav)}
-          className="apple-press flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-800 shadow-sm dark:bg-[#1C1C1E] dark:text-neutral-200"
-          aria-label={t('act.back') || 'Back'}
-        >
-          <ChevronLeft className="h-6 w-6 stroke-[2.5]" />
-        </button>
+        <BackButton />
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#007AFF] text-xl font-bold text-white shadow-sm">
           {p.name.slice(0, 1).toUpperCase()}
         </div>

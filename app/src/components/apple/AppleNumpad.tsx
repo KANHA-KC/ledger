@@ -3,7 +3,6 @@
 import React, { useEffect } from 'react'
 import { Delete } from 'lucide-react'
 import { toDevaDigits } from '../../lib/format'
-import { clickFeedback } from '../../lib/speak'
 
 interface AppleNumpadProps {
   value: string
@@ -36,7 +35,6 @@ export function AppleNumpad({
   useDeva = false,
 }: AppleNumpadProps) {
   const push = (k: string) => {
-    clickFeedback()
     if (k === 'back') {
       onChange(value.slice(0, -1))
       return
@@ -72,7 +70,6 @@ export function AppleNumpad({
         <button
           type="button"
           onClick={() => {
-            clickFeedback()
             if (!value || value === '0') onChange('100')
             else onChange(value + '00')
           }}
@@ -84,7 +81,6 @@ export function AppleNumpad({
         <button
           type="button"
           onClick={() => {
-            clickFeedback()
             if (!value || value === '0') onChange('1000')
             else onChange(value + '000')
           }}

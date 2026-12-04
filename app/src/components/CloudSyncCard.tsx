@@ -1,16 +1,16 @@
 'use client'
 
 // Shows whether this device is really connected to the cloud, and lets the user sign in,
-// sync now, or open another shop that exists on their account (e.g. one created on another phone).
+// and sync now. Other shops on the account are opened from the shop switcher (BusinessSwitcher).
 
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Cloud, CloudOff, KeyRound, RefreshCw } from 'lucide-react'
 import type { Business } from '../db/types'
-import { setSetting } from '../db/db'
 import { changePassword, getCurrentCloudUser } from '../lib/auth'
 import { LogOutDialog } from './LogOutDialog'
-import { claimInvitesCloud, isCloudEnabled, myBusinessesCloud, type CloudBusinessRow } from '../lib/supabase'
-import { fullSync, getSyncState, restoreFromCloud, type SyncState } from '../lib/sync'
+import { claimInvitesCloud, isCloudEnabled, myBusinessesCloud } from '../lib/supabase'
+import { setRole } from '../lib/businesses'
+import { fullSync, getSyncState, type SyncState } from '../lib/sync'
 import { CloudLogin } from './CloudLogin'
 import { Btn, Sheet, inputCls } from './ui'
 import { useToast } from '../store'
@@ -26,7 +26,6 @@ function ago(iso: string | null) {
 export function CloudSyncCard({ business }: { business: Business }) {
   const [state, setState] = useState<SyncState | null>(null)
   const [account, setAccount] = useState<string>('')
-  const [others, setOthers] = useState<CloudBusinessRow[]>([])
   const [loginOpen, setLoginOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
@@ -38,11 +37,12 @@ export function CloudSyncCard({ business }: { business: Business }) {
   const refresh = useCallback(async () => {
     setState(await getSyncState())
     const u = await getCurrentCloudUser().catch(() => null)
-    setAccount(u ? u.email || (u.phone ? '+' + u.phone : '') : '')
+    setAccount(u ? (u.phone ? '+' + u.phone : u.email || '') : '')
     if (u) {
+      // keep this device's idea of "my role in this shop" in step with the server
       const list = await myBusinessesCloud().catch(() => [])
-      setOthers(list.filter((r) => r.business_id !== business.id))
-    } else setOthers([])
+      for (const r of list) setRole(r.business_id, r.role)
+    }
   }, [business.id])
 
   useEffect(() => {
@@ -57,13 +57,6 @@ export function CloudSyncCard({ business }: { business: Business }) {
     await fullSync()
     await refresh()
     setBusy(false)
-  }
-
-  const openShop = async (r: CloudBusinessRow) => {
-    setBusy(true)
-    const b = await restoreFromCloud(r)
-    await setSetting('activeBusiness', b.id)
-    location.href = '/'
   }
 
   if (!isCloudEnabled()) {
@@ -83,7 +76,7 @@ export function CloudSyncCard({ business }: { business: Business }) {
         text={
           signedIn
             ? `${account} · last sync ${ago(state?.lastOkAt ?? null)}${state?.pending ? ` · ${state.pending} change(s) waiting` : ''}`
-            : 'Sign in with your email and password on every device to see the same entries everywhere.'
+            : 'Sign in with your mobile number and password on every device to see the same entries everywhere.'
         }
       >
         {error && <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{error}</p>}
@@ -102,17 +95,6 @@ export function CloudSyncCard({ business }: { business: Business }) {
             <Btn tone="blue" className="w-full" onClick={() => setLoginOpen(true)}>Sign in to sync</Btn>
           )}
         </div>
-        {others.length > 0 && (
-          <div className="mt-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-            <p className="mb-2 text-xs text-neutral-500">Other shops on this account:</p>
-            {others.map((r) => (
-              <button key={r.business_id} disabled={busy} onClick={() => openShop(r)}
-                className="apple-press mb-1 flex w-full items-center justify-between rounded-xl bg-neutral-100 px-3 py-2 text-left text-sm font-semibold dark:bg-neutral-800">
-                <span>{r.name}</span><span className="text-xs text-[#007AFF]">Open →</span>
-              </button>
-            ))}
-          </div>
-        )}
       </Card>
 
       <Sheet open={pwOpen} onClose={() => setPwOpen(false)} title="Change password">

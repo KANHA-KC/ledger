@@ -1,171 +1,225 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, User, Search, X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import { db, uuid } from '../db/db'
 import { markDirty } from '../lib/sync'
 import type { Party } from '../db/types'
 import { useData } from '../store'
 import { hasDevanagari, matches, toDevanagari, toRoman } from '../lib/translit'
-import { Btn, Chip, Field, Money, inputCls } from './ui'
+import { Money, cx } from './ui'
 import { TranslitInput } from './TranslitInput'
 
+/** Create a local party row and enqueue it in the outbox for Supabase backend sync. */
 export async function createParty(
   businessId: string,
   name: string,
   phone: string,
-  type: Party['type']
+  type: Party['type'],
+  orgId?: string
 ) {
+  const now = new Date().toISOString()
+  const trimmed = name.trim()
   const p: Party = {
     id: uuid(),
     businessId,
-    name: name.trim(),
-    nameAlt: hasDevanagari(name) ? toRoman(name) : toDevanagari(name),
+    orgId,
+    name: trimmed,
+    nameAlt: hasDevanagari(trimmed) ? toRoman(trimmed) : toDevanagari(trimmed),
     phone: phone.replace(/\D/g, '').slice(-10),
     type,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   }
   await db.parties.add(p)
   await markDirty('parties', businessId, p.id)
   return p
 }
 
+function samePartyName(p: Party, normLower: string): boolean {
+  return (
+    p.name.trim().toLowerCase() === normLower ||
+    (!!p.nameAlt && p.nameAlt.trim().toLowerCase() === normLower)
+  )
+}
+
+/**
+ * Resolve an entered person name to an existing active party ID (avoiding duplicates),
+ * or create a new party locally and queue it for backend sync.
+ */
+export async function resolveOrCreateParty(
+  businessId: string,
+  rawText: string,
+  selectedId: string | null,
+  orgId?: string
+): Promise<string | null> {
+  const trimmed = rawText.trim()
+  if (!trimmed) return null
+
+  const norm = trimmed.toLowerCase()
+  if (selectedId) {
+    const picked = await db.parties.get(selectedId)
+    if (picked && !picked.deletedAt && samePartyName(picked, norm)) {
+      return picked.id
+    }
+  }
+
+  const all = await db.parties.where('businessId').equals(businessId).toArray()
+  const existing = all.find((p) => !p.deletedAt && samePartyName(p, norm))
+  if (existing) return existing.id
+
+  const created = await createParty(businessId, trimmed, '', 'customer', orgId)
+  return created.id
+}
+
+function partyMatches(p: Party, rawQuery: string): boolean {
+  const q = rawQuery.trim()
+  if (!q) return true
+  const hay = `${p.name} ${p.nameAlt ?? ''} ${p.phone ?? ''}`
+  const words = q.split(/\s+/).filter(Boolean)
+  return words.every((w) => matches(hay, w))
+}
+
+function rankPartyMatch(p: Party, qLower: string, balance: number): number {
+  if (!qLower) return balance !== 0 ? 0 : 1
+  const nameLower = p.name.trim().toLowerCase()
+  const altLower = (p.nameAlt ?? '').trim().toLowerCase()
+  if (nameLower === qLower || altLower === qLower) return 0
+  if (nameLower.startsWith(qLower) || altLower.startsWith(qLower)) return 1
+  if (nameLower.split(/\s+/).some((w) => w.startsWith(qLower))) return 2
+  return 3
+}
+
+/** Simple person text input with word-matched autocomplete suggestions from saved/synced parties. */
 export function PartyPicker({
   value,
+  text,
   onChange,
 }: {
   value: string | null
-  onChange: (id: string | null) => void
+  text: string
+  onChange: (partyId: string | null, text: string) => void
 }) {
   const { t } = useTranslation()
-  const { parties, balances, business } = useData()
-  const [q, setQ] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [type, setType] = useState<Party['type']>('customer')
+  const { parties, balances } = useData()
+  const [open, setOpen] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
-  const list = parties
-    .filter((p) => matches(`${p.name} ${p.nameAlt}`, q))
-    .sort(
-      (a, b) =>
-        Math.abs(balances.byParty.get(b.id) ?? 0) -
-        Math.abs(balances.byParty.get(a.id) ?? 0)
-    )
+  const activeParties = useMemo(() => parties.filter((p) => !p.deletedAt), [parties])
 
-  if (adding) {
-    return (
-      <div className="apple-card p-4">
-        <Field label={t('party.name') || 'Party Name'}>
-          <TranslitInput
-            value={name}
-            onChange={setName}
-            placeholder={t('party.namePh') || 'Customer / Supplier name'}
-            autoFocus
-          />
-        </Field>
-        <Field label={t('party.phone') || 'Phone Number'}>
-          <input
-            className={inputCls}
-            inputMode="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="98xxxxxxxx"
-          />
-        </Field>
-        <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto">
-          {(['customer', 'supplier', 'worker', 'lender', 'other'] as const).map((k) => (
-            <Chip key={k} active={type === k} onClick={() => setType(k)}>
-              {t(`party.type.${k}`) || k}
-            </Chip>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Btn tone="ghost" onClick={() => setAdding(false)}>
-            {t('act.cancel') || 'Cancel'}
-          </Btn>
-          <Btn
-            tone="blue"
-            disabled={!name.trim()}
-            onClick={async () => {
-              const p = await createParty(business.id, name, phone, type)
-              onChange(p.id)
-              setAdding(false)
-              setName('')
-              setPhone('')
-            }}
-          >
-            {t('act.save') || 'Save'}
-          </Btn>
-        </div>
-      </div>
-    )
+  const suggestions = useMemo(() => {
+    const q = text.trim()
+    const qLower = q.toLowerCase()
+    const matched = q ? activeParties.filter((p) => partyMatches(p, q)) : activeParties
+    return matched
+      .sort((a, b) => {
+        const balA = balances.byParty.get(a.id) ?? 0
+        const balB = balances.byParty.get(b.id) ?? 0
+        const rankDiff = rankPartyMatch(a, qLower, balA) - rankPartyMatch(b, qLower, balB)
+        if (rankDiff !== 0) return rankDiff
+        const absDiff = Math.abs(balB) - Math.abs(balA)
+        if (absDiff !== 0) return absDiff
+        return a.name.localeCompare(b.name)
+      })
+      .slice(0, 8)
+  }, [activeParties, balances.byParty, text])
+
+  const handleTextChange = (nextText: string) => {
+    const norm = nextText.trim().toLowerCase()
+    const exact = norm ? activeParties.find((p) => samePartyName(p, norm)) : undefined
+    onChange(exact?.id ?? null, nextText)
+    setOpen(true)
   }
 
-  return (
-    <div>
-      {parties.length > 5 && (
-        <div className="mb-2.5">
-          <TranslitInput
-            value={q}
-            onChange={setQ}
-            placeholder={t('party.searchPh') || 'Search customer/supplier...'}
-          />
+  const dropdown =
+    open && suggestions.length > 0 ? (
+      <div
+        role="listbox"
+        aria-label={t('party.pick') || 'Suggestions'}
+        className="max-h-56 w-full overflow-y-auto rounded-xl border border-black/[0.08] bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#1C1C1E]/95"
+      >
+        <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#8E8E93] dark:text-[#A1A1A6]">
+          {text.trim()
+            ? t('party.matching') || 'Matching people'
+            : t('party.existing') || 'Saved people'}
         </div>
-      )}
-      <div className="flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            setName(q)
-            setAdding(true)
-          }}
-          className="apple-press inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-[#007AFF] bg-[#007AFF]/5 px-3 text-xs font-semibold text-[#007AFF] hover:bg-[#007AFF]/10"
-        >
-          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-          <span>{t('party.new') || 'New Party'}</span>
-        </button>
-
-        {list.slice(0, 14).map((p) => {
-          const bal = balances.byParty.get(p.id) ?? 0
+        {suggestions.map((p) => {
           const isSelected = value === p.id
+          const bal = balances.byParty.get(p.id) ?? 0
+          const showAlt = p.nameAlt && p.nameAlt.trim().toLowerCase() !== p.name.trim().toLowerCase()
+          const sub = [showAlt ? p.nameAlt : '', p.phone ? `+91 ${p.phone}` : '']
+            .filter(Boolean)
+            .join(' · ')
           return (
             <button
               key={p.id}
               type="button"
-              onClick={() => onChange(isSelected ? null : p.id)}
-              className={`apple-press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
+              role="option"
+              aria-selected={isSelected}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onChange(p.id, p.name)
+                setOpen(false)
+              }}
+              className={cx(
+                'apple-press flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
                 isSelected
-                  ? 'bg-[#FF9500] font-semibold text-white shadow-sm'
-                  : 'border border-black/[0.08] bg-white text-neutral-800 hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-neutral-200 dark:hover:bg-[#3A3A3C]'
-              }`}
-            >
-              <div
-                className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
-                  isSelected ? 'bg-white/20 text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-[#1C1C1E] dark:text-neutral-300'
-                }`}
-              >
-                {p.name.charAt(0)}
-              </div>
-              <span className="truncate">{p.name}</span>
-              {bal !== 0 && (
-                <span
-                  className={`text-[11px] font-semibold ${
-                    isSelected
-                      ? 'text-white'
-                      : bal > 0
-                      ? 'text-[#1C7430] dark:text-[#30D158]'
-                      : 'text-[#D70015] dark:text-[#FF453A]'
-                  }`}
-                >
-                  {bal > 0 ? '+' : '-'}₹{Math.abs(Math.round(bal / 100))}
-                </span>
+                  ? 'bg-[#007AFF]/10 font-semibold text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]'
+                  : 'text-neutral-900 hover:bg-neutral-100 dark:text-white dark:hover:bg-[#2C2C2E]'
               )}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{p.name}</div>
+                {sub && (
+                  <div className="truncate text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">{sub}</div>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {bal !== 0 && (
+                  <Money
+                    paise={Math.abs(bal)}
+                    tone={bal > 0 ? 'in' : 'out'}
+                    size="sm"
+                    className="text-xs font-semibold"
+                  />
+                )}
+                {isSelected && <Check className="h-4 w-4 text-[#007AFF] dark:text-[#0A84FF]" />}
+              </div>
             </button>
           )
         })}
       </div>
-    </div>
+    ) : null
+
+  return (
+    <TranslitInput
+      inputRef={inputRef}
+      value={text}
+      onChange={handleTextChange}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+      onEscape={() => setOpen(false)}
+      placeholder={t('party.namePh') || 'e.g. Ramesh Gupta'}
+      ariaLabel={t('add.party') || 'Person'}
+      dropdown={dropdown}
+      trailingInside={
+        text ? (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onChange(null, '')
+              setOpen(true)
+              inputRef.current?.focus()
+            }}
+            aria-label={t('act.clear') || 'Clear'}
+            className="apple-press absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-700 dark:hover:bg-[#3A3A3C] dark:hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : null
+      }
+    />
   )
 }

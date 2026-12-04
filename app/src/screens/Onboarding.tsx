@@ -8,11 +8,11 @@ import { setLanguage } from '../i18n'
 import { BUSINESS_TYPES, createBusiness } from '../db/seed'
 import type { Business, BusinessType } from '../db/types'
 import { setSetting } from '../db/db'
-import { hasCloudSession, setPin, verifyOtp, sendOtp } from '../lib/auth'
+import { getCurrentCloudUser, hasCloudSession, setPin, verifyOtp, sendOtp } from '../lib/auth'
+import { setRole } from '../lib/businesses'
 import { isCloudEnabled, claimInvitesCloud, myBusinessesCloud, type CloudBusinessRow } from '../lib/supabase'
 import { ensureCloudOrg, fullSync, restoreFromCloud } from '../lib/sync'
 import { CloudLogin } from '../components/CloudLogin'
-import { clickFeedback } from '../lib/speak'
 import { Btn, Field, inputCls } from '../components/ui'
 import { TranslitInput } from '../components/TranslitInput'
 import { AppleNumpad } from '../components/apple/AppleNumpad'
@@ -40,6 +40,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
     setErr('')
     try {
       const b = await restoreFromCloud(row)
+      setRole(b.id, row.role)
       await setSetting('activeBusiness', b.id)
       onDone(b) // signed in with the account: no extra PIN needed (it can be turned on in Settings)
     } catch (e) {
@@ -50,9 +51,12 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
   }
 
   const afterSignIn = async (c: { phone: string; email: string }) => {
-    if (c.phone) setPhone(c.phone)
     setRestoring(true)
     try {
+      // The account's own mobile number (also when a session already existed on reload) becomes the shop's owner phone.
+      const u = await getCurrentCloudUser().catch(() => null)
+      const mobile = (c.phone || u?.phone || '').replace(/\D/g, '').slice(-10)
+      if (mobile) setPhone(mobile)
       await claimInvitesCloud()
       const list = await myBusinessesCloud()
       if (list.length === 1) return await restore(list[0])
@@ -89,6 +93,7 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
       language: lang,
       openingCash: Math.round(Number(openingRupees || 0) * 100),
     })
+    setRole(b.id, 'owner')
     await setSetting('activeBusiness', b.id)
     await setSetting('guide', true)
     if (isCloudEnabled()) {
@@ -149,7 +154,6 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
             <button
               key={l}
               onClick={() => {
-                clickFeedback()
                 setLanguage(l)
                 setStep('phone')
               }}
@@ -362,7 +366,6 @@ export function Onboarding({ onDone }: { onDone: (b: Business) => void }) {
                 key={b.type}
                 type="button"
                 onClick={() => {
-                  clickFeedback()
                   setType(b.type)
                 }}
                 className={`apple-press flex min-h-[90px] flex-col items-center justify-center gap-1.5 rounded-2xl border p-2 transition-all ${

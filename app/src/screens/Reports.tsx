@@ -19,7 +19,7 @@ import { isCashIn, isCashOut } from '../db/ledger'
 import { addMonthsISO, endOfMonthISO, formatMonth, money, startOfMonthISO, todayISO } from '../lib/format'
 import { filterHref } from '../lib/filters'
 import { download, printHTML, shareText, toCSV } from '../lib/export'
-import { Btn, Card, CatIcon, Chip, Heading, Money } from '../components/ui'
+import { BackButton, Btn, Card, CatIcon, Chip, Heading, Money } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { downloadEntriesCSV, entriesTable } from './reportUtils'
 
@@ -126,13 +126,16 @@ export function Reports() {
     <div className="space-y-4">
       {/* Header with Top-Right Action Buttons */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="apple-large-title text-neutral-900 dark:text-white">
-            {t('reports.title') || 'Reports'}
-          </h1>
-          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-            Business performance and financial statements
-          </p>
+        <div className="flex items-center gap-3">
+          <BackButton />
+          <div>
+            <h1 className="apple-large-title text-neutral-900 dark:text-white">
+              {t('reports.title') || 'Reports'}
+            </h1>
+            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+              Business performance and financial statements
+            </p>
+          </div>
         </div>
 
         {/* Top-Right Action Buttons */}

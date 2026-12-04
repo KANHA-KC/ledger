@@ -13,12 +13,14 @@ import type { Category, Direction, Account, Party } from '../db/types'
 import { ICONS, PALETTE } from '../db/seed'
 import { useData, useToast } from '../store'
 import { hasDevanagari, toDevanagari, toRoman } from '../lib/translit'
-import { Btn, CatIcon, Chip, Confirm, Field, Sheet, cx } from '../components/ui'
+import { BackButton, Btn, CatIcon, Chip, Confirm, Field, Sheet, cx } from '../components/ui'
 import { FieldsEditor } from '../components/CustomFields'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
 import { AppIcon } from '../components/AppIcon'
 import { isSystemCategory } from '../components/CategoryNav'
+import { pickInAddDraft } from '../lib/addDraft'
+import { useRouter } from 'next/navigation'
 
 export function Categories() {
   const [edit, setEdit] = useState<Category | 'new' | null>(null)
@@ -28,6 +30,9 @@ export function Categories() {
   const toast = useToast()
   const initialDir = sp?.get('dir') === 'out' ? 'out' : 'in'
   const [dir, setDir] = useState<Direction>(initialDir)
+  const router = useRouter()
+  // Opened from the add-entry screen to create a register or change its fields: return there when done.
+  const fromAdd = useRef(sp?.get('from') === 'add' && (sp?.get('add') === '1' || !!sp?.get('edit'))).current
 
   useEffect(() => {
     const d = sp?.get('dir')
@@ -154,11 +159,14 @@ export function Categories() {
     <div className="space-y-4">
       {/* Title & Add Category Button */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <h1 className="apple-large-title text-neutral-900 dark:text-white">
-            {t('cat.title') || 'Registers'}
-          </h1>
-          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Organize your Money In and Money Out categories</p>
+        <div className="flex items-center gap-3">
+          <BackButton />
+          <div>
+            <h1 className="apple-large-title text-neutral-900 dark:text-white">
+              {t('cat.title') || 'Registers'}
+            </h1>
+            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Organize your Money In and Money Out categories</p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -326,12 +334,19 @@ export function Categories() {
           siblings={list.filter((c) => edit !== 'new' && c.id !== edit.id)}
           accounts={accounts}
           parties={parties}
-          onClose={() => setEdit(null)}
+          onClose={() => {
+            setEdit(null)
+            if (fromAdd) router.back()
+          }}
           onDelete={(c) => handleRequestDelete(c)}
           onSave={async (c) => {
             await db.categories.put(c)
             await markDirty('categories', c.businessId, c.id)
             setEdit(null)
+            if (fromAdd) {
+              if (edit === 'new') pickInAddDraft(c.id, c.direction)
+              router.back()
+            }
           }}
           onMerge={async (from, to) => {
             const affected = txns.filter((x) => x.categoryId === from.id && !x.deletedAt)

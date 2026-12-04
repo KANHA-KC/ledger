@@ -57,8 +57,8 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
     const tree = (dir: 'in' | 'out') =>
       roots.filter((c) => c.direction === dir).map((c) => ({ cat: c, kids: children.get(c.id) ?? [] }))
     return [
-      { dir: 'in' as const, label: lang === 'hi' ? 'पैसा आया' : 'Money In', items: tree('in') },
-      { dir: 'out' as const, label: lang === 'hi' ? 'पैसा गया' : 'Money Out', items: tree('out') },
+      { dir: 'in' as const, label: lang === 'hi' ? 'आवक' : 'Money In', items: tree('in') },
+      { dir: 'out' as const, label: lang === 'hi' ? 'जावक' : 'Money Out', items: tree('out') },
     ]
   }, [categories, lang])
 

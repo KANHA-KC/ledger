@@ -42,6 +42,11 @@ export interface SyncState {
 let syncInProgress = false
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let loopStarted = false
+// After a failed sync (weak signal, timeout) wait longer before the next automatic try:
+// 30s, 1m, 2m, 4m … up to 10m. Any local save, coming back online or opening the app resets it.
+let failures = 0
+let nextAutoAt = 0
+const backoffMs = () => Math.min(10 * 60_000, 30_000 * 2 ** Math.max(0, failures - 1))
 
 async function setState(patch: Partial<SyncState>) {
   const prev = await getSetting<SyncState>('syncState', { signedIn: false, lastOkAt: null, lastError: null, pending: 0 })
@@ -86,6 +91,7 @@ export async function markDirty(table: OutboxTable, businessId: string, id: stri
   } catch (err) {
     console.error('[Sync] markDirty failed:', err)
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('registerbook_sync_state'))
   triggerSync(businessId)
 }
 
@@ -134,8 +140,8 @@ function partyToServer(p: Party) {
 function txnToServer(t: Txn) {
   return {
     id: t.id, date: t.date, amount: t.amount, direction: t.direction,
-    category_id: t.categoryId ?? null, account_id: t.accountId ?? null, to_account_id: t.toAccountId ?? null,
-    party_id: t.partyId ?? null, on_credit: !!t.onCredit, note: t.note ?? '', tags: t.tags ?? [],
+    category_id: t.categoryId ?? null, account_id: t.accountId ?? null,
+    party_id: t.partyId ?? null, note: t.note ?? '',
     photo_id: t.photoId && UUID_RE.test(t.photoId) ? t.photoId : null, created_by: t.createdBy ?? '',
     extra: t.extra ?? {}, created_at: t.createdAt, deleted_at: iso(t.deletedAt), updated_at: t.updatedAt,
   }
@@ -167,6 +173,11 @@ export async function ensureCloudOrg(b: Business): Promise<Business> {
 // 2. Push
 // ---------------------------------------------------------------------------
 
+// Small batches so one upload finishes even on a 2G link, and a dropped connection only
+// loses the batch in flight (everything already sent stays cleared from the outbox).
+const PUSH_BATCH = 100
+const TABLE_ORDER: Record<OutboxTable, number> = { businesses: 0, accounts: 1, categories: 2, parties: 3, txns: 4 }
+
 async function pushBusiness(businessId: string): Promise<number> {
   const items = await db.outbox.where('businessId').equals(businessId).toArray()
   // Older builds left txns marked pending without an outbox row — include them too.
@@ -180,6 +191,28 @@ async function pushBusiness(businessId: string): Promise<number> {
   }
   if (!items.length) return 0
 
+  // Parents before children (shop → wallets → registers → people → entries; main registers before sub-registers),
+  // so every batch only refers to rows the server already has.
+  const parentless = new Set<string>()
+  for (const i of items) {
+    if (i.table !== 'categories') continue
+    const c = await db.categories.get(i.payload?.id)
+    if (!c?.parentId) parentless.add(i.id)
+  }
+  items.sort((a, b) =>
+    TABLE_ORDER[a.table] - TABLE_ORDER[b.table] ||
+    Number(parentless.has(b.id)) - Number(parentless.has(a.id)) ||
+    (a.createdAt || '').localeCompare(b.createdAt || ''),
+  )
+
+  for (let i = 0; i < items.length; i += PUSH_BATCH) {
+    await pushBatch(businessId, items.slice(i, i + PUSH_BATCH))
+    await setState({}) // refresh the pending count shown in the header
+  }
+  return items.length
+}
+
+async function pushBatch(businessId: string, items: OutboxItem[]) {
   const changes: Record<string, unknown> = { accounts: [], categories: [], parties: [], txns: [] }
   const sentVersions = new Map<string, string | undefined>() // outbox id → updatedAt we sent
   const tombstone = (id: string, item: OutboxItem) => ({ id, deleted_at: item.payload?.deleted_at ?? new Date().toISOString() })
@@ -221,7 +254,6 @@ async function pushBusiness(businessId: string): Promise<number> {
       if (item.table === 'txns' && row) await db.txns.update(id, { syncStatus: 'synced' })
     }
   })
-  return items.length
 }
 
 // ---------------------------------------------------------------------------
@@ -299,8 +331,8 @@ export async function pullUpdates(businessId: string): Promise<number> {
       if (!(await serverWins('txns', t.id, local, t.updated_at))) continue
       const next: Txn = {
         id: t.id, businessId: t.business_id, orgId: t.org_id, date: t.date, amount: Number(t.amount),
-        direction: t.direction, categoryId: t.category_id, accountId: t.account_id, toAccountId: t.to_account_id,
-        partyId: t.party_id, onCredit: !!t.on_credit, note: t.note || '', tags: t.tags || [],
+        direction: t.direction === 'out' ? 'out' : 'in', categoryId: t.category_id, accountId: t.account_id,
+        partyId: t.party_id, note: t.note || '',
         extra: t.extra && typeof t.extra === 'object' ? t.extra : local?.extra,
         photoId: local?.photoId ?? t.photo_id, createdBy: t.created_by || '', createdAt: t.created_at,
         updatedAt: t.updated_at, deletedAt: t.deleted_at, syncStatus: 'synced', serverVersion: t.server_version,
@@ -345,8 +377,12 @@ export async function fullSync(onlyBusinessId?: string): Promise<void> {
       await pushBusiness(b.id)
       await pullUpdates(b.id)
     }
+    failures = 0
+    nextAutoAt = 0
     await setState({ signedIn: true, lastOkAt: new Date().toISOString(), lastError: null })
   } catch (err) {
+    failures++
+    nextAutoAt = Date.now() + backoffMs()
     const msg = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err)
     console.warn('[Sync] failed:', msg)
     await setState({ lastError: msg })
@@ -359,18 +395,20 @@ export async function fullSync(onlyBusinessId?: string): Promise<void> {
 export function triggerSync(businessId?: string) {
   if (!isCloudEnabled()) return
   if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => { fullSync(businessId).catch(() => {}) }, 1200)
+  debounceTimer = setTimeout(() => { nextAutoAt = 0; fullSync(businessId).catch(() => {}) }, 1200)
 }
 
 /** Background loop: on start, when back online, when the app comes to the foreground, every 30s. */
 export function startSyncLoop() {
   if (!isCloudEnabled() || loopStarted || typeof window === 'undefined') return
   loopStarted = true
-  const run = () => { fullSync().catch(() => {}) }
+  const run = () => { nextAutoAt = 0; fullSync().catch(() => {}) }
+  const tick = () => { if (Date.now() >= nextAutoAt) fullSync().catch(() => {}) }
   window.addEventListener('online', run)
+  window.addEventListener('offline', () => { setState({}).catch(() => {}) })
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run() })
   supabase?.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN') run() })
-  setInterval(run, 30_000)
+  setInterval(tick, 30_000)
   setTimeout(run, 1500)
 }
 

@@ -38,7 +38,10 @@ export async function logOut(opts: { force?: boolean } = {}): Promise<{ ok: bool
   })
   try {
     localStorage.removeItem('hisaab_user_name')
+    localStorage.removeItem('hisaab_user_avatar')
     localStorage.removeItem('hisaab_user_role')
+    // per-shop roles (rb_role_<businessId>)
+    for (const k of Object.keys(localStorage)) if (k.startsWith('rb_role_')) localStorage.removeItem(k)
   } catch {
     /* ignore */
   }

@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  Wallet,
   Globe,
   Sun,
   Lock,
@@ -23,17 +22,24 @@ import {
   Eye,
   BookOpen,
   BarChart3,
-  Tags,
+  BookCopy,
   LogOut,
+  Camera,
+  Pencil,
 } from 'lucide-react'
 import { ProfileOrgSheet } from '../components/ProfileOrgSheet'
 import { LogOutDialog } from '../components/LogOutDialog'
 import { CloudSyncCard } from '../components/CloudSyncCard'
+import { BusinessSwitcher } from '../components/BusinessSwitcher'
+import { getRole, isManager } from '../lib/businesses'
+import type { MemberRole } from '../db/types'
 import { AdminLink } from '../components/AdminLink'
 import { db, getSetting, setSetting } from '../db/db'
 import { useData, useToast } from '../store'
 import { setLanguage } from '../i18n'
 import { checkPin, hasPin, setPin } from '../lib/auth'
+import { fetchCurrentProfile, isCloudEnabled, updateMyProfile } from '../lib/supabase'
+import { readStoredAvatar, readStoredUserName, resizeAvatarFile, writeLocalProfile } from '../lib/avatar'
 import { exportAll } from '../lib/export'
 import { exportLocalDeviceBackup } from '../lib/backup'
 import { BackupSheet } from '../components/BackupSheet'
@@ -58,7 +64,10 @@ export function More({
     useLiveQuery(() => getSetting<'latn' | 'deva'>('numerals', 'latn'), []) ?? 'latn'
   const hc = useLiveQuery(() => getSetting('highContrast', false), []) ?? false
   const pending =
-    useLiveQuery(() => db.txns.where('syncStatus').equals('pending').count(), []) ?? 0
+    useLiveQuery(
+      () => db.txns.where('businessId').equals(business.id).filter((t) => t.syncStatus === 'pending').count(),
+      [business.id],
+    ) ?? 0
   const [pinStep, setPinStep] = useState<'old' | 'new' | null>(null)
   const [pinErr, setPinErr] = useState('')
   const [reset, setReset] = useState(false)
@@ -73,7 +82,24 @@ export function More({
   const [profileSheetOpen, setProfileSheetOpen] = useState(false)
   const [logOutOpen, setLogOutOpen] = useState(false)
   const [currentUserName, setCurrentUserName] = useState('Dilip Chandravanshi')
-  const [currentUserRole, setCurrentUserRole] = useState<'admin' | 'editor' | 'viewer'>('admin')
+  const [currentUserAvatar, setCurrentUserAvatar] = useState('')
+  const [currentUserRole, setCurrentUserRole] = useState<MemberRole>(() => getRole(business.id))
+  const [cloudPhone, setCloudPhone] = useState('')
+  useEffect(() => {
+    if (!isCloudEnabled()) return
+    let alive = true
+    fetchCurrentProfile()
+      .then((p) => {
+        if (!alive || !p) return
+        setCloudPhone(p.phone.replace(/\D/g, '').slice(-10))
+        setCurrentUserName(p.name)
+        setCurrentUserAvatar(p.avatarUrl)
+        writeLocalProfile({ name: p.name, avatarUrl: p.avatarUrl })
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+  const shownPhone = (business.ownerPhone || cloudPhone || '').replace(/\D/g, '').slice(-10)
   const trialDays = Math.max(0, daysBetween(todayISO(), business.trialEndsAt))
 
   useEffect(() => {
@@ -83,23 +109,37 @@ export function More({
     } catch {}
 
     const syncUser = () => {
-      try {
-        const storedName = localStorage.getItem('hisaab_user_name') || 'Dilip Chandravanshi'
-        const storedRole =
-          (localStorage.getItem('hisaab_user_role') as 'admin' | 'editor' | 'viewer') || 'admin'
-        setCurrentUserName(storedName)
-        setCurrentUserRole(storedRole)
-      } catch {}
+      setCurrentUserName(readStoredUserName())
+      setCurrentUserAvatar(readStoredAvatar())
+      setCurrentUserRole(getRole(business.id))
     }
     syncUser()
     window.addEventListener('registerbook_user_updated', syncUser)
     return () => window.removeEventListener('registerbook_user_updated', syncUser)
-  }, [])
+  }, [business.id])
+
+  const handleQuickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await resizeAvatarFile(file)
+      setCurrentUserAvatar(dataUrl)
+      writeLocalProfile({ avatarUrl: dataUrl })
+      if (isCloudEnabled()) {
+        await updateMyProfile({ avatarUrl: dataUrl })
+      }
+      window.dispatchEvent(new Event('registerbook_user_updated'))
+      toast({ text: 'Profile picture updated', tone: 'ok' })
+    } catch (err) {
+      toast({ text: err instanceof Error ? err.message : 'Could not update picture', tone: 'info' })
+    }
+  }
 
   const links = [
     { to: '/entries', icon: BookOpen, label: t('nav.entries') || 'Entries', bg: 'bg-[#007AFF]' },
     { to: '/reports', icon: BarChart3, label: t('nav.reports') || 'Reports', bg: 'bg-[#007AFF]' },
-    { to: '/categories', icon: Tags, label: t('nav.categories') || 'Registers', bg: 'bg-[#007AFF]' },
+    { to: '/categories', icon: BookCopy, label: t('nav.categories') || 'Registers', bg: 'bg-[#007AFF]' },
   ]
 
   return (
@@ -114,69 +154,99 @@ export function More({
 
       {/* Business Profile Inset Card */}
       <div className="apple-card p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#007AFF] text-xl font-extrabold text-white shadow-sm ring-2 ring-black/[0.06] dark:ring-white/[0.1]">
-              {business.name.trim() ? business.name.trim().charAt(0).toUpperCase() : 'H'}
-              <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#34C759] ring-2 ring-white dark:ring-[#1C1C1E]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="truncate text-base font-bold text-neutral-900 dark:text-white">
+        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <label
+              className="apple-press relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007AFF] text-xl font-extrabold text-white shadow-sm ring-2 ring-black/[0.06] dark:ring-white/[0.1]"
+              title="Change profile picture"
+            >
+              {currentUserAvatar ? (
+                <img src={currentUserAvatar} alt={currentUserName} className="h-full w-full rounded-full object-cover" />
+              ) : (
+                currentUserName.trim().charAt(0).toUpperCase() || 'D'
+              )}
+              <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-neutral-700 shadow ring-1 ring-black/10 dark:bg-[#2C2C2E] dark:text-neutral-200 dark:ring-white/15">
+                <Camera className="h-3 w-3" />
+              </span>
+              <input type="file" accept="image/*" className="hidden" onChange={handleQuickAvatar} />
+            </label>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-base font-bold leading-snug text-neutral-900 dark:text-white">
                   {business.name}
                 </span>
-                {currentUserRole === 'admin' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-700 dark:text-purple-300 border border-purple-500/20">
-                    <Shield className="h-3 w-3" />
+                <button
+                  type="button"
+                  onClick={() => setProfileSheetOpen(true)}
+                  aria-label="Edit name and organisation"
+                  className="apple-press flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 hover:text-[#007AFF] dark:hover:bg-[#2C2C2E]"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="truncate font-semibold text-neutral-800 dark:text-neutral-200">
+                  {currentUserName}
+                </span>
+                {isManager(currentUserRole) ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-purple-500/20 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-700 dark:text-purple-300">
+                    <Shield className="h-3 w-3 shrink-0" />
                     <span>Admin</span>
                   </span>
                 ) : currentUserRole === 'editor' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2 py-0.5 text-[11px] font-bold text-[#007AFF] border border-blue-500/20">
-                    <Edit3 className="h-3 w-3" />
-                    <span>Editor (Data Entry)</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[11px] font-bold text-[#007AFF]">
+                    <Edit3 className="h-3 w-3 shrink-0" />
+                    <span>Editor</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-neutral-500/10 px-2 py-0.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400 border border-neutral-500/20">
-                    <Eye className="h-3 w-3" />
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-500/20 bg-neutral-500/10 px-2 py-0.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+                    <Eye className="h-3 w-3 shrink-0" />
                     <span>Viewer</span>
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                <span className="font-semibold text-neutral-800 dark:text-neutral-200">
-                  {currentUserName}
-                </span>
-                <span>·</span>
-                <Smartphone className="h-3 w-3" />
-                <span>+91 {business.ownerPhone}</span>
-                <span>·</span>
-                <span className="capitalize">{business.plan} Plan</span>
-              </div>
+              {shownPhone && (
+                <div className="flex items-center gap-1 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+                  <Smartphone className="h-3 w-3 shrink-0 text-[#8E8E93]" />
+                  <span className="tabular-numbers">+91 {shownPhone}</span>
+                </div>
+              )}
             </div>
           </div>
-
           {/* Profile & Organization Settings, and Log out */}
-          <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            onClick={() => setProfileSheetOpen(true)}
-            className="apple-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-black/[0.08] bg-white px-3.5 py-2 text-xs font-bold text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-white dark:hover:bg-[#3A3A3C] shrink-0"
-          >
-            <Users className="h-4 w-4 text-[#007AFF]" />
-            <span>Profile & Org Roles</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setLogOutOpen(true)}
-            className="apple-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#FF3B30]/25 bg-white px-3.5 py-2 text-xs font-bold text-[#FF3B30] shadow-sm hover:bg-[#FF3B30]/5 dark:bg-[#2C2C2E] dark:text-[#FF453A] shrink-0"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Log out</span>
-          </button>
+          <div className="grid grid-cols-2 gap-2.5 border-t border-black/[0.05] pt-3.5 dark:border-white/[0.08] sm:flex sm:shrink-0 sm:items-center sm:gap-2 sm:border-t-0 sm:pt-0">
+            <button
+              type="button"
+              onClick={() => setProfileSheetOpen(true)}
+              className="apple-press inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#007AFF]/10 px-3.5 text-xs font-bold text-[#007AFF] transition-colors hover:bg-[#007AFF]/15 dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] dark:hover:bg-[#0A84FF]/25 sm:h-9"
+            >
+              <Users className="h-4 w-4 shrink-0" />
+              <span>Profile & Roles</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLogOutOpen(true)}
+              className="apple-press inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#FF3B30]/[0.08] px-3.5 text-xs font-bold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/15 dark:bg-[#FF453A]/15 dark:text-[#FF453A] dark:hover:bg-[#FF453A]/25 sm:h-9"
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span>Log out</span>
+            </button>
           </div>
         </div>
       </div>
 
+
+      {/* Reports moved here from the bottom bar */}
+      <Link href="/reports" className="apple-card block overflow-hidden" aria-label={t('nav.reports') || 'Reports'}>
+        <AppleListItem
+          icon={<BarChart3 className="h-4 w-4" />}
+          iconBg="bg-[#34C759]"
+          title={t('nav.reports') || 'Reports'}
+          chevron
+          className="apple-press hover:bg-neutral-50 dark:hover:bg-[#2C2C2E]"
+        />
+      </Link>
 
       {/* Settings Grid on Desktop: Preferences & Security */}
       <div className="grid gap-4 md:grid-cols-2 items-start">
@@ -192,11 +262,8 @@ export function More({
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#007AFF] text-white">
                 <Globe className="h-4 w-4" />
               </div>
-              <div>
-                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-                  {t('more.language') || 'Language'}
-                </div>
-                <div className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">हिंदी / English</div>
+              <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+                {t('more.language') || 'Language'}
               </div>
             </div>
             <div className="w-36">
@@ -218,11 +285,8 @@ export function More({
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#007AFF] text-white">
                 <Sun className="h-4 w-4" />
               </div>
-              <div>
-                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-                  Appearance / थीम
-                </div>
-                <div className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Light (Recommended) / Dark</div>
+              <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+                Appearance / थीम
               </div>
             </div>
             <div className="w-36">
@@ -254,11 +318,8 @@ export function More({
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#007AFF] text-white text-xs font-bold">
                 123
               </div>
-              <div>
-                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-                  {t('more.numerals') || 'Numerals'}
-                </div>
-                <div className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">1, 2, 3 or १, २, ३</div>
+              <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+                {t('more.numerals') || 'Numerals'}
               </div>
             </div>
             <div className="w-36">
@@ -283,11 +344,8 @@ export function More({
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#007AFF] text-white">
                 <Sun className="h-4 w-4" />
               </div>
-              <div>
-                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-                  {t('more.highContrast') || 'High Contrast'}
-                </div>
-                <div className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Higher visibility for sunlight reading</div>
+              <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+                {t('more.highContrast') || 'High Contrast'}
               </div>
             </div>
             <input
@@ -313,7 +371,6 @@ export function More({
             icon={<Lock className="h-4 w-4" />}
             iconBg="bg-[#007AFF]"
             title={pinOn ? t('more.pin') || 'Change 4-Digit Passcode' : 'Set app PIN'}
-            subtitle={pinOn ? 'Update the app unlock PIN' : 'Optional: ask for a 4-digit PIN when the app opens'}
             chevron
             onClick={() => setPinStep(pinOn ? 'old' : 'new')}
           />
@@ -321,7 +378,6 @@ export function More({
             icon={<Shield className="h-4 w-4" />}
             iconBg="bg-[#007AFF]"
             title={t('more.lock') || 'Lock App Now'}
-            subtitle="Requires passcode to re-enter"
             chevron
             onClick={() => (pinOn ? setLockAsk(true) : setPinStep('new'))}
           />
@@ -329,11 +385,6 @@ export function More({
             icon={<Users className="h-4 w-4" />}
             iconBg="bg-[#007AFF]"
             title={t('more.org') || 'Profile, Company & Team Roles'}
-            subtitle={
-              currentUserRole === 'admin'
-                ? 'Change name, company name, add editors & viewers'
-                : 'View profile and team directory'
-            }
             chevron
             onClick={() => setProfileSheetOpen(true)}
           />
@@ -341,6 +392,7 @@ export function More({
       </div>
       </div>
 
+      <BusinessSwitcher variant="card" />
       <CloudSyncCard business={business} />
       <AdminLink />
 
@@ -356,7 +408,6 @@ export function More({
             icon={<Cloud className="h-4 w-4" />}
             iconBg="bg-[#007AFF]"
             title={t('more.cloudBackup') || 'Google Drive & Cloud Backup'}
-            subtitle="Scheduled, manual, E2EE & restore (WhatsApp style)"
             chevron
             onClick={() => setBackupOpen(true)}
           />
@@ -364,7 +415,6 @@ export function More({
             icon={<Download className="h-4 w-4" />}
             iconBg="bg-[#007AFF]"
             title={t('more.deviceBackup') || 'Download Backup to Device'}
-            subtitle="Save offline encrypted .registerbook file on your phone"
             chevron
             onClick={async () => {
               try {
@@ -385,7 +435,6 @@ export function More({
               icon={<HelpCircle className="h-4 w-4" />}
               iconBg="bg-[#007AFF]"
               title={t('more.help') || 'Customer Support on WhatsApp'}
-              subtitle="Talk with our support team"
               chevron
             />
           </a>

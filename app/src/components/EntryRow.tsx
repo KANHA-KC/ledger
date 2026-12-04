@@ -34,15 +34,11 @@ export function EntryRow({
 
   const c = x.categoryId ? maps.cats.get(x.categoryId) : undefined
   const p = x.partyId ? maps.parties.get(x.partyId) : undefined
-  const w = x.accountId ? maps.accounts.get(x.accountId) : undefined
-  const to = x.toAccountId ? maps.accounts.get(x.toAccountId) : undefined
-  const isTransfer = x.direction === 'transfer'
-  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'No register'
+  const title = nm(c) || t('misc.noCategory') || 'No register'
   const sub = [
     showDate && formatDate(x.date, lang),
     p?.name,
     x.note,
-    !isTransfer && w && nm(w),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -142,7 +138,7 @@ export function EntryRow({
       return
     }
 
-    navigate(isTransfer ? `/entries` : `/add/${x.direction}?edit=${x.id}`)
+    navigate(`/add/${x.direction}?edit=${x.id}`)
   }
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -187,13 +183,7 @@ export function EntryRow({
         </div>
       )}
 
-      {isTransfer ? (
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#007AFF] text-white dark:bg-[#0A84FF] shadow-sm ring-1 ring-black/[0.04] dark:ring-white/[0.1]">
-          <ArrowLeftRight className="h-5 w-5 stroke-[2.2]" />
-        </div>
-      ) : (
-        <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="md" />
-      )}
+      <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="md" />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
@@ -214,8 +204,8 @@ export function EntryRow({
       <div className="shrink-0 text-right">
         <Money
           paise={x.amount}
-          tone={isTransfer ? 'plain' : x.direction === 'in' ? 'in' : 'out'}
-          arrow={!isTransfer}
+          tone={x.direction === 'in' ? 'in' : 'out'}
+          arrow
           size="md"
         />
       </div>

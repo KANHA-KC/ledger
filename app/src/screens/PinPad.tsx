@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Delete } from 'lucide-react'
-import { clickFeedback } from '../lib/speak'
 
 const DIGIT_SUBS: Record<string, string> = {
   '1': '',
@@ -56,10 +55,8 @@ export function PinPad({
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (/^\d$/.test(e.key)) {
-        clickFeedback()
         setPin((p) => (p.length < length ? p + e.key : p))
       } else if (e.key === 'Backspace') {
-        clickFeedback()
         setPin((p) => p.slice(0, -1))
       }
     }
@@ -68,7 +65,6 @@ export function PinPad({
   }, [length])
 
   const pressDigit = (k: string) => {
-    clickFeedback()
     if (k === '⌫') {
       setPin((p) => p.slice(0, -1))
     } else if (pin.length < length) {

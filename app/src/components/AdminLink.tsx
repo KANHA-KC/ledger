@@ -19,7 +19,7 @@ export function AdminLink() {
   if (!isAdmin) return null
   return (
     <Link href="/admin" className="block">
-      <AppleListItem icon={<ShieldCheck className="h-4 w-4" />} iconBg="bg-[#5856D6]" title="Admin · Users" subtitle="Add people, give shop access, disable logins" chevron />
+      <AppleListItem icon={<ShieldCheck className="h-4 w-4" />} iconBg="bg-[#5856D6]" title="Admin · Users" chevron />
     </Link>
   )
 }

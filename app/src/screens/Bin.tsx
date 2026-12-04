@@ -32,7 +32,7 @@ import { undelete, hardDelete, undeleteCategory, hardDeleteCategory } from '../d
 import { syncOrphanedCategoriesToBin } from '../db/seed'
 import { addDaysISO, daysBetween, formatDate, money, todayISO } from '../lib/format'
 import { download, printHTML, toCSV } from '../lib/export'
-import { CatIcon, Empty, Money, Confirm, Btn } from '../components/ui'
+import { BackButton, CatIcon, Empty, Money, Confirm, Btn } from '../components/ui'
 import type { Category, Txn } from '../db/types'
 import { TranslitInput } from '../components/TranslitInput'
 import { matches } from '../lib/translit'
@@ -52,7 +52,6 @@ interface BinUnifiedItem {
   categoryName: string
   categoryIcon: string
   categoryColor: string
-  walletName?: string
   partyName?: string
   paymentType?: string
   note?: string
@@ -134,23 +133,18 @@ export function Bin() {
       .map((x) => {
         const c = maps.cats.get(x.categoryId ?? '')
         const p = maps.parties.get(x.partyId ?? '')
-        const w = maps.accounts.get(x.accountId ?? '')
-        const to = maps.accounts.get(x.toAccountId ?? '')
         const deletedDate = x.deletedAt || todayISO()
         const daysLeft = Math.max(
           0,
           daysBetween(todayISO(), addDaysISO(deletedDate.slice(0, 10), 30))
         )
-        const isTransfer = x.direction === 'transfer'
-        const catName = nm(c) || (isTransfer ? (t('entries.transfer') || 'Transfer') : (t('misc.noCategory') || 'No register'))
-        const walletLabel = isTransfer && w && to ? `${nm(w)} → ${nm(to)}` : w ? nm(w) : undefined
+        const catName = nm(c) || (t('misc.noCategory') || 'No register')
 
-        // Left-most primary name: note or person name or category/wallet
-        const primaryName = x.note || (p ? p.name : '') || `${catName}${walletLabel ? ` (${walletLabel})` : ''}`
+        // Left-most primary name: note or person name or category
+        const primaryName = x.note || (p ? p.name : '') || catName
         const subtitleParts = [
           formatDate(x.date, lang),
           p && x.note ? p.name : undefined,
-          walletLabel,
         ].filter(Boolean).join(' · ')
 
         return {
@@ -160,13 +154,12 @@ export function Bin() {
           name: primaryName,
           nameAlt: subtitleParts,
           categoryName: catName,
-          categoryIcon: c?.icon ?? (isTransfer ? 'repeat' : 'creditcard'),
+          categoryIcon: c?.icon ?? 'creditcard',
           categoryColor: c?.color ?? '#007AFF',
-          walletName: walletLabel,
           partyName: p?.name,
-          paymentType: isTransfer ? 'Transfer' : x.direction === 'in' ? 'Money In' : 'Money Out',
+          paymentType: x.direction === 'in' ? 'Money In' : 'Money Out',
           note: x.note,
-          icon: c?.icon ?? (isTransfer ? 'repeat' : 'creditcard'),
+          icon: c?.icon ?? 'creditcard',
           color: c?.color ?? '#007AFF',
           direction: x.direction === 'in' ? 'in' : x.direction === 'out' ? 'out' : undefined,
           amount: x.amount,
@@ -446,9 +439,9 @@ export function Bin() {
         item.name,
         item.categoryName,
         item.direction === 'in'
-          ? (lang === 'hi' ? 'Money In (पैसा आया)' : 'Money In')
+          ? (lang === 'hi' ? 'आवक' : 'Money In')
           : item.direction === 'out'
-          ? (lang === 'hi' ? 'Money Out (पैसा गया)' : 'Money Out')
+          ? (lang === 'hi' ? 'जावक' : 'Money Out')
           : '—',
         item.amount !== undefined ? (item.amount / 100).toFixed(2) : '—',
         item.deletedAt.slice(0, 10),
@@ -473,7 +466,7 @@ export function Bin() {
             : item.direction === 'out'
             ? '<span class="out">↓ Money Out</span>'
             : '—'
-        }${item.walletName ? ` <small>(${item.walletName})</small>` : ''}</td>
+        }</td>
         <td class="n">${item.amount !== undefined ? money(item.amount) : '—'}</td>
         <td>${item.deletedAt.slice(0, 10)}</td>
         <td>${item.daysLeft} days left</td>
@@ -523,14 +516,17 @@ export function Bin() {
     <div className="w-full space-y-4">
       {/* Header with Title and Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="apple-large-title text-neutral-900 dark:text-white">
-            {t('bin.title') || 'Recycle Bin'}
-          </h1>
-          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-            {t('bin.note') ||
-              'Deleted entries and registers stay here for 30 days before permanent removal'}
-          </p>
+        <div className="flex items-center gap-3">
+          <BackButton />
+          <div>
+            <h1 className="apple-large-title text-neutral-900 dark:text-white">
+              {t('bin.title') || 'Recycle Bin'}
+            </h1>
+            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+              {t('bin.note') ||
+                'Deleted entries and registers stay here for 30 days before permanent removal'}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -937,30 +933,12 @@ export function Bin() {
                       {/* Payment Type (Debit / Credit) Cell */}
                       <td className="px-4 py-3 whitespace-nowrap">
                         {item.direction === 'in' ? (
-                          <div className="flex flex-col gap-0.5">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#1C7430] dark:text-[#30D158] w-fit">
-                              ↑ {lang === 'hi' ? 'Money In (पैसा आया)' : 'Money In'}
-                            </span>
-                            {item.walletName && (
-                              <span className="text-[10px] text-neutral-500 pl-1 font-medium">
-                                {item.walletName}
-                              </span>
-                            )}
-                          </div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#1C7430] dark:text-[#30D158] w-fit">
+                            ↑ {lang === 'hi' ? 'आवक' : 'Money In'}
+                          </span>
                         ) : item.direction === 'out' ? (
-                          <div className="flex flex-col gap-0.5">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF3B30]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#D70015] dark:text-[#FF453A] w-fit">
-                              ↓ {lang === 'hi' ? 'Money Out (पैसा गया)' : 'Money Out'}
-                            </span>
-                            {item.walletName && (
-                              <span className="text-[10px] text-neutral-500 pl-1 font-medium">
-                                {item.walletName}
-                              </span>
-                            )}
-                          </div>
-                        ) : item.rawTxn?.direction === 'transfer' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-bold text-[#007AFF] w-fit">
-                            ↔ Transfer
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FF3B30]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#D70015] dark:text-[#FF453A] w-fit">
+                            ↓ {lang === 'hi' ? 'जावक' : 'Money Out'}
                           </span>
                         ) : (
                           <span className="text-neutral-400">—</span>
@@ -1089,8 +1067,8 @@ export function Bin() {
                           }`}
                         >
                           {item.direction === 'in'
-                            ? (lang === 'hi' ? '↑ Money In (पैसा आया)' : '↑ Money In')
-                            : (lang === 'hi' ? '↓ Money Out (पैसा गया)' : '↓ Money Out')}
+                            ? (lang === 'hi' ? '↑ आवक' : '↑ Money In')
+                            : (lang === 'hi' ? '↓ जावक' : '↓ Money Out')}
                         </span>
                       )}
                     </div>

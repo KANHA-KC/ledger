@@ -7,8 +7,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { KeyRound, RefreshCw, Search, ShieldCheck, UserPlus } from 'lucide-react'
 import { adminCreateUser, adminListUsers, adminSetDisabled, adminSetPassword, isCloudEnabled, type AdminShop as Shop, type AdminUser } from '../lib/supabase'
 import type { MemberRole } from '../db/types'
+import { isMobile, normalizePhone } from '../lib/auth'
 import { useToast } from '../store'
-import { Btn, cx, inputCls } from '../components/ui'
+import { BackButton, Btn, cx, inputCls } from '../components/ui'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never')
 
@@ -45,7 +46,7 @@ export function AdminUsers() {
     e.preventDefault()
     setBusy(true)
     try {
-      const r = await adminCreateUser({ email: form.contact.trim(), password: form.password, name: form.name.trim(), orgId: form.orgId || undefined, role: form.role as MemberRole })
+      const r = await adminCreateUser({ contact: normalizePhone(form.contact), password: form.password, name: form.name.trim(), orgId: form.orgId || undefined, role: form.role as MemberRole })
       toast({ text: r.created ? `${form.contact} can now sign in with the password you set` : `${form.contact} already had an account${form.orgId ? ' — added to the shop' : ' (password unchanged)'}`, tone: 'ok' })
       setForm({ contact: '', password: '', name: '', orgId: '', role: 'editor' })
       await load()
@@ -59,7 +60,7 @@ export function AdminUsers() {
     setBusy(true)
     try {
       await adminSetDisabled(u.id, !u.disabled)
-      toast({ text: `${u.email || u.phone} ${u.disabled ? 'enabled' : 'disabled'}`, tone: 'ok' })
+      toast({ text: `${u.phone || u.email} ${u.disabled ? 'enabled' : 'disabled'}`, tone: 'ok' })
       await load()
     } catch (err) {
       toast({ text: err instanceof Error ? err.message : 'Failed', tone: 'info' })
@@ -68,12 +69,12 @@ export function AdminUsers() {
   }
 
   const resetPassword = async (u: AdminUser) => {
-    const pw = window.prompt(`New password for ${u.email || u.phone} (at least 6 characters):`)
+    const pw = window.prompt(`New password for ${u.phone || u.email} (at least 6 characters):`)
     if (!pw) return
     setBusy(true)
     try {
       await adminSetPassword(u.id, pw)
-      toast({ text: `Password changed for ${u.email || u.phone}. Share it with them.`, tone: 'ok' })
+      toast({ text: `Password changed for ${u.phone || u.email}. Share it with them.`, tone: 'ok' })
     } catch (err) {
       toast({ text: err instanceof Error ? err.message : 'Failed', tone: 'info' })
     }
@@ -89,26 +90,35 @@ export function AdminUsers() {
   if (state === 'loading') return <div className="py-16 text-center text-sm text-neutral-500">Loading users…</div>
   if (state !== 'ready') {
     return (
-      <div className="apple-card mx-auto max-w-lg p-6 text-center">
-        <ShieldCheck className="mx-auto mb-3 h-8 w-8 text-neutral-400" />
-        <p className="apple-headline text-neutral-900 dark:text-white">{state === 'denied' ? 'Admins only' : 'Admin panel unavailable'}</p>
-        <p className="mt-1 text-sm text-neutral-500">{error}</p>
+      <div className="mx-auto max-w-lg space-y-3">
+        <div className="flex items-center gap-2.5">
+          <BackButton />
+          <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
+        </div>
+        <div className="apple-card p-6 text-center">
+          <ShieldCheck className="mx-auto mb-3 h-8 w-8 text-neutral-400" />
+          <p className="apple-headline text-neutral-900 dark:text-white">{state === 'denied' ? 'Admins only' : 'Admin panel unavailable'}</p>
+          <p className="mt-1 text-sm text-neutral-500">{error}</p>
+        </div>
       </div>
     )
   }
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <div>
-        <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
-        <p className="text-xs text-neutral-500">RegisterBook is invite-only. Add someone with a starting password, share it with them, and they sign in with email + password. If the email already has an account, only the shop access is added.</p>
+      <div className="flex items-start gap-3">
+        <BackButton />
+        <div>
+          <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
+          <p className="text-xs text-neutral-500">RegisterBook is invite-only. Add someone with a starting password, share it with them, and they sign in with their mobile number + password. If the number already has an account, only the shop access is added.</p>
+        </div>
       </div>
 
       <form onSubmit={add} className="apple-card grid gap-3 p-4 md:grid-cols-3 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr_0.8fr_auto] md:items-end">
         <label className="text-xs font-semibold text-neutral-500">
-          Email
-          <input className={cx(inputCls, 'mt-1 h-10 text-sm')} type="email" required value={form.contact}
-            onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="name@shop.com" />
+          Mobile number
+          <input className={cx(inputCls, 'mt-1 h-10 text-sm')} type="tel" inputMode="numeric" autoComplete="off" required value={form.contact}
+            onChange={(e) => setForm({ ...form, contact: e.target.value.replace(/[^\d+ ]/g, '') })} placeholder="98xxxxxxxx" />
         </label>
         <label className="text-xs font-semibold text-neutral-500">
           Starting password
@@ -135,7 +145,7 @@ export function AdminUsers() {
             <option value="viewer">Viewer</option>
           </select>
         </label>
-        <Btn tone="blue" type="submit" disabled={busy || !form.contact.trim()} className="h-10">
+        <Btn tone="blue" type="submit" disabled={busy || !isMobile(form.contact)} className="h-10">
           <span className="inline-flex items-center gap-1.5"><UserPlus className="h-4 w-4" /> Add user</span>
         </Btn>
       </form>
@@ -167,8 +177,8 @@ export function AdminUsers() {
               {shown.map((u) => (
                 <tr key={u.id} className="border-b border-black/[0.04] last:border-0 dark:border-white/[0.06]">
                   <td className="px-4 py-2.5">
-                    <div className="font-medium text-neutral-900 dark:text-white">{u.email || u.phone}</div>
-                    {(u.name || (u.email && u.phone)) && <div className="text-xs text-neutral-500">{[u.name, u.email && u.phone].filter(Boolean).join(' · ')}</div>}
+                    <div className="font-medium text-neutral-900 dark:text-white">{u.phone || u.email}</div>
+                    {(u.name || (u.email && u.phone)) && <div className="text-xs text-neutral-500">{[u.name, u.phone && u.email].filter(Boolean).join(' · ')}</div>}
                   </td>
                   <td className="px-3 py-2.5 text-xs text-neutral-600 dark:text-neutral-300">
                     {u.shops.length ? u.shops.map((s) => <div key={s.id}>{s.name} <span className="text-neutral-400">· {s.role}</span></div>) : <span className="text-neutral-400">No shop yet</span>}

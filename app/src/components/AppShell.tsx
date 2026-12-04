@@ -6,12 +6,15 @@ import { db, getSetting } from '../db/db'
 import type { Business } from '../db/types'
 import { purgeBin } from '../db/ledger'
 import { loadPersonalDict } from '../lib/translit'
-import { setNumerals } from '../lib/format'
+import { noteNavigation, setNumerals } from '../lib/format'
+import { usePathname, useRouter } from 'next/navigation'
 import { markDirty, startSyncLoop } from '../lib/sync'
+import { registerServiceWorker } from '../lib/offline'
 import { renameLegacyDefaults } from '../db/seed'
 import { checkAndRunScheduledBackup } from '../lib/backup'
 import { removeLeftoverDemoShop } from '../lib/removeDemo'
 import { hasPin } from '../lib/auth'
+import { BUSINESS_CHANGED_EVENT } from '../lib/businesses'
 import { DataProvider, ToastProvider } from '../store'
 import { Layout } from './Layout'
 import { Onboarding } from '../screens/Onboarding'
@@ -45,6 +48,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     }
     syncTheme()
+
+    // Keep the app's own files on the phone so it opens without internet
+    registerServiceWorker()
 
     // Request persistent storage to protect local ledger from mobile browser cache purges
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
@@ -94,6 +100,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     force((n) => n + 1)
   }, [])
 
+  // Count in-app page visits so Back / Cancel can return to the previous page (see goBack).
+  const pathname = usePathname()
+  useEffect(() => {
+    noteNavigation()
+  }, [pathname])
+
+  // Another shop was picked (switcher / new business): swap data in place. Pages that hold an id
+  // from the previous shop (a register, a party, an entry being edited) go back to Home.
+  const router = useRouter()
+  const pathRef = useRef(pathname)
+  pathRef.current = pathname
+  useEffect(() => {
+    const h = (e: Event) => {
+      const next = (e as CustomEvent<Business>).detail
+      if (!next) return
+      setBusiness(next)
+      const p = pathRef.current || '/'
+      const scoped = /^\/(category|party|add)(\/|$)/.test(p) || (typeof location !== 'undefined' && location.search.includes('edit='))
+      if (scoped) router.replace('/')
+    }
+    window.addEventListener(BUSINESS_CHANGED_EVENT, h)
+    return () => window.removeEventListener(BUSINESS_CHANGED_EVENT, h)
+  }, [router])
+
   // High contrast goes on <html>: see the .hc rule in globals.css.
   useEffect(() => {
     document.documentElement.classList.toggle('hc', hc)
@@ -134,7 +164,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
       {!locked && (
         <ToastProvider>
-          <DataProvider business={business}>
+          <DataProvider key={business.id} business={business}>
             <Layout>{children}</Layout>
           </DataProvider>
         </ToastProvider>

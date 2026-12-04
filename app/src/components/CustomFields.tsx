@@ -9,6 +9,7 @@ import type { Category, CustomField, FieldType } from '../db/types'
 import { compressImage } from '../lib/photo'
 import { cx } from './ui'
 import { TranslitInput } from './TranslitInput'
+import { AppleDatePicker } from './apple/AppleDatePicker'
 
 /** Bordered input used by the entry form (matches the form layout: label on top, white box). */
 export const formBoxCls =
@@ -172,10 +173,13 @@ export function FieldInput({
   if (field.type === 'text') {
     return <TranslitInput inputClassName={formBoxCls} value={value} onChange={onChange} placeholder={field.placeholder || ''} ariaLabel={field.label} />
   }
+  if (field.type === 'date') {
+    return <AppleDatePicker value={value} onChange={onChange} ariaLabel={field.label} />
+  }
   return (
     <input
       className={formBoxCls}
-      type={field.type === 'date' ? 'date' : 'text'}
+      type="text"
       inputMode={field.type === 'number' ? 'decimal' : undefined}
       value={value}
       placeholder={field.placeholder || ''}

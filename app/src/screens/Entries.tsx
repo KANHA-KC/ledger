@@ -22,17 +22,20 @@ import {
   ArrowUpRight,
   Calendar,
   ChevronDown,
+  Search,
 } from 'lucide-react'
+import { matches } from '../lib/translit'
 import { AppIcon } from '../components/AppIcon'
 import { useData, useToast } from '../store'
 import { activeCount, applyFilter, emptyFilter, filterToParams, parseFilter, type Filter } from '../lib/filters'
 import { formatDate, money, periodRange, rupeesToPaise, todayISO } from '../lib/format'
-import { Btn, CatIcon, Chip, Empty, Field, Sheet, Money, inputCls } from '../components/ui'
+import { Btn, CatIcon, Chip, Empty, Field, Sheet, Money, cx, inputCls } from '../components/ui'
 import { TranslitInput } from '../components/TranslitInput'
 import { downloadEntriesCSV, printEntries } from './reportUtils'
 import { saveTxn, softDelete, undelete } from '../db/ledger'
 import type { Txn } from '../db/types'
 import { EntryRow } from '../components/EntryRow'
+import { AppleDatePicker } from '../components/apple/AppleDatePicker'
 import { EntryActionSheet, QuickRenameModal } from '../components/EntryActionSheet'
 import { isSystemCategory } from '../components/CategoryNav'
 
@@ -105,6 +108,13 @@ export function Entries() {
   const totalIn = list.filter((x) => x.direction === 'in').reduce((s, x) => s + x.amount, 0)
   const totalOut = list.filter((x) => x.direction === 'out').reduce((s, x) => s + x.amount, 0)
   const net = totalIn - totalOut
+
+  const dirBaseList = useMemo(
+    () => (f.dir ? applyFilter(live, { ...f, dir: undefined }, { ...maps, lang }) : filteredList),
+    [live, f, filteredList, maps, lang]
+  )
+  const dirInTotal = dirBaseList.filter((x) => x.direction === 'in').reduce((s, x) => s + x.amount, 0)
+  const dirOutTotal = dirBaseList.filter((x) => x.direction === 'out').reduce((s, x) => s + x.amount, 0)
 
   // Multi-selection calculations
   const allSelected = list.length > 0 && list.every((x) => selectedIds.has(x.id))
@@ -270,14 +280,6 @@ export function Entries() {
       remove: () => setF({ ...f, cats: f.cats.filter((x) => x !== id) }),
     })
   })
-  f.wallets.forEach((id) => {
-    const a = maps.accounts.get(id)
-    chips.push({
-      iconName: a?.icon,
-      label: nm(a),
-      remove: () => setF({ ...f, wallets: f.wallets.filter((x) => x !== id) }),
-    })
-  })
   f.parties.forEach((id) => {
     const p = maps.parties.get(id)
     chips.push({
@@ -285,12 +287,6 @@ export function Entries() {
       remove: () => setF({ ...f, parties: f.parties.filter((x) => x !== id) }),
     })
   })
-  f.tags.forEach((tg) =>
-    chips.push({
-      label: `# ${tg}`,
-      remove: () => setF({ ...f, tags: f.tags.filter((x) => x !== tg) }),
-    })
-  )
   if (f.min !== undefined || f.max !== undefined) {
     chips.push({
       label: `₹ ${f.min !== undefined ? money(f.min) : '0'} – ${f.max !== undefined ? money(f.max) : '∞'}`,
@@ -323,7 +319,6 @@ export function Entries() {
           <h1 className="apple-large-title text-neutral-900 dark:text-white">
             {t('entries.title') || 'Entries'}
           </h1>
-          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">{summary}</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -415,47 +410,10 @@ export function Entries() {
           </button>
         </div>
 
-        {/* Row 2 on Mobile (scrollable horizontal strip) / Right side on Desktop */}
-        <div className="flex items-center justify-between md:justify-end gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0 shrink-0">
-          {/* Direction Toggle on Mobile (visible only on mobile) */}
-          <div className="flex md:hidden items-center h-[42px] p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-xl shrink-0">
-            <button
-              type="button"
-              onClick={() => setF({ ...f, dir: undefined })}
-              className={`h-full px-3 text-xs font-bold rounded-lg transition-colors ${
-                !f.dir
-                  ? 'bg-white text-neutral-900 shadow-sm dark:bg-[#2C2C2E] dark:text-white'
-                  : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
-              }`}
-            >
-              {t('filter.both') || 'Both'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setF({ ...f, dir: 'in' })}
-              className={`h-full px-3 text-xs font-bold rounded-lg transition-colors ${
-                f.dir === 'in'
-                  ? 'bg-[#34C759] text-white shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
-              }`}
-            >
-              ↓ {t('act.in') || 'Money In'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setF({ ...f, dir: 'out' })}
-              className={`h-full px-3 text-xs font-bold rounded-lg transition-colors ${
-                f.dir === 'out'
-                  ? 'bg-[#FF3B30] text-white shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
-              }`}
-            >
-              ↑ {t('act.out') || 'Money Out'}
-            </button>
-          </div>
-
+        {/* Right side controls on Desktop (removed from mobile; mobile uses Filter sheet) */}
+        <div className="hidden md:flex items-center justify-end gap-2 shrink-0">
           {/* Quick Date Shortcuts (Today | Week | Month) */}
-          <div className="flex items-center h-[42px] md:h-[46px] p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-xl shrink-0">
+          <div className="flex items-center h-[46px] p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-xl shrink-0">
             {(['today', 'week', 'month'] as const).map((p) => {
               const r = periodRange(p)
               const isActive = f.from === r.from && f.to === r.to
@@ -530,15 +488,41 @@ export function Entries() {
       )}
 
       {/* Summary Total Card */}
-      <div className="apple-card flex flex-wrap items-center justify-between p-3.5">
-        <span className="text-sm font-bold text-neutral-900 dark:text-white">{summary}</span>
-        {!f.dir && (
-          <div className="flex items-center gap-3 text-xs font-semibold">
-            <span className="text-[#1C7430] dark:text-[#30D158]">↓ {money(totalIn)}</span>
-            <span className="text-[#8E8E93] dark:text-[#787880]">·</span>
-            <span className="text-[#D70015] dark:text-[#FF453A]">↑ {money(totalOut)}</span>
-          </div>
-        )}
+      <div className="apple-card flex flex-wrap items-center justify-between gap-2 p-3.5">
+        <span className="tabular-numbers text-sm font-bold text-neutral-900 dark:text-white">
+          {money(f.dir === 'out' ? totalOut : f.dir === 'in' ? totalIn : net)}
+        </span>
+        <div className="flex items-center gap-1.5 text-xs font-semibold">
+          <button
+            type="button"
+            aria-pressed={f.dir === 'in'}
+            onClick={() => setF({ ...f, dir: f.dir === 'in' ? undefined : 'in' })}
+            className={`apple-press inline-flex items-center rounded-lg px-2 py-1 tabular-numbers transition-all ${
+              f.dir === 'in'
+                ? 'bg-[#34C759]/15 text-[#1C7430] ring-1 ring-[#34C759]/30 dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                : f.dir === 'out'
+                ? 'text-[#1C7430]/55 hover:bg-[#34C759]/10 hover:text-[#1C7430] dark:text-[#30D158]/55 dark:hover:text-[#30D158]'
+                : 'text-[#1C7430] hover:bg-[#34C759]/10 dark:text-[#30D158]'
+            }`}
+          >
+            ↓ {money(dirInTotal)}
+          </button>
+          <span className="text-[#8E8E93] dark:text-[#787880]">·</span>
+          <button
+            type="button"
+            aria-pressed={f.dir === 'out'}
+            onClick={() => setF({ ...f, dir: f.dir === 'out' ? undefined : 'out' })}
+            className={`apple-press inline-flex items-center rounded-lg px-2 py-1 tabular-numbers transition-all ${
+              f.dir === 'out'
+                ? 'bg-[#FF3B30]/15 text-[#D70015] ring-1 ring-[#FF3B30]/30 dark:bg-[#FF453A]/20 dark:text-[#FF453A]'
+                : f.dir === 'in'
+                ? 'text-[#D70015]/55 hover:bg-[#FF3B30]/10 hover:text-[#D70015] dark:text-[#FF453A]/55 dark:hover:text-[#FF453A]'
+                : 'text-[#D70015] hover:bg-[#FF3B30]/10 dark:text-[#FF453A]'
+            }`}
+          >
+            ↑ {money(dirOutTotal)}
+          </button>
+        </div>
       </div>
 
       {/* Modern Interactive Data Table */}
@@ -684,11 +668,8 @@ export function Entries() {
                   const isSelected = selectedIds.has(x.id)
                   const c = x.categoryId ? maps.cats.get(x.categoryId) : undefined
                   const p = x.partyId ? maps.parties.get(x.partyId) : undefined
-                  const w = x.accountId ? maps.accounts.get(x.accountId) : undefined
-                  const to = x.toAccountId ? maps.accounts.get(x.toAccountId) : undefined
-                  const isTransfer = x.direction === 'transfer'
-                  const title = isTransfer ? `${nm(w)} → ${nm(to)}` : nm(c) || t('misc.noCategory') || 'No register'
-                  const editHref = isTransfer ? `/entries` : `/add/${x.direction}?edit=${x.id}`
+                  const title = nm(c) || t('misc.noCategory') || 'No register'
+                  const editHref = `/add/${x.direction}?edit=${x.id}`
 
                   return (
                     <tr
@@ -721,12 +702,7 @@ export function Entries() {
 
                       {/* Direction Badge */}
                       <td className="px-3 py-3 whitespace-nowrap">
-                        {isTransfer ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-xs font-bold text-[#007AFF]">
-                            <ArrowLeftRight className="h-3 w-3" />
-                            <span>{t('entries.transfer') || 'Transfer'}</span>
-                          </span>
-                        ) : x.direction === 'in' ? (
+                        {x.direction === 'in' ? (
                           <span className="inline-flex items-center rounded-md bg-green-500/10 px-2 py-0.5 text-xs font-bold text-[#1C7430] dark:text-[#30D158]">
                             ↓ {t('act.in') || 'Money In'}
                           </span>
@@ -740,13 +716,7 @@ export function Entries() {
                       {/* Category */}
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          {isTransfer ? (
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#007AFF] text-white dark:bg-[#0A84FF] shadow-sm ring-1 ring-black/[0.04] dark:ring-white/[0.1]">
-                              <ArrowLeftRight className="h-4 w-4 stroke-[2.2]" />
-                            </div>
-                          ) : (
-                            <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="sm" />
-                          )}
+                          <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="sm" />
                           <span className="font-semibold text-neutral-900 dark:text-white truncate max-w-[160px]">
                             {title}
                           </span>
@@ -767,16 +737,6 @@ export function Entries() {
                                 <span>{p.name.replace(/\s*\([^)]*\)$/, '').trim()}</span>
                               </span>
                             )}
-                            {x.tags && x.tags.length > 0 && (
-                              x.tags.map((tg) => (
-                                <span
-                                  key={tg}
-                                  className="text-[10px] text-[#6E6E73] dark:text-[#A1A1A6] bg-neutral-100 dark:bg-neutral-800 rounded px-1"
-                                >
-                                  #{tg}
-                                </span>
-                              ))
-                            )}
                             {x.photoId && (
                               <Paperclip className="h-3 w-3 text-[#8E8E93] dark:text-[#A1A1A6]" />
                             )}
@@ -788,8 +748,8 @@ export function Entries() {
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <Money
                           paise={x.amount}
-                          tone={isTransfer ? 'plain' : x.direction === 'in' ? 'in' : 'out'}
-                          arrow={!isTransfer}
+                          tone={x.direction === 'in' ? 'in' : 'out'}
+                          arrow
                           size="sm"
                         />
                       </td>
@@ -830,7 +790,7 @@ export function Entries() {
 
       {/* Bulk Action Floating Toolbar */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 sm:gap-3 px-3 sm:px-6 py-2 sm:py-3 rounded-2xl bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl border border-black/10 dark:border-white/10 shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200 max-w-[95vw]">
+        <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 sm:gap-3 px-3 sm:px-6 py-2 sm:py-3 rounded-2xl bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl border border-black/10 dark:border-white/10 shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200 max-w-[95vw]">
           <div className="flex items-center gap-1.5 sm:gap-2 pr-2 border-r border-black/10 dark:border-white/10 text-xs sm:text-sm font-bold text-neutral-900 dark:text-white whitespace-nowrap">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#007AFF] text-[10px] text-white">
               {selectedIds.size}
@@ -1016,7 +976,7 @@ export function Entries() {
           accounts,
           parties,
           nm,
-          tags: [...new Set(txns.flatMap((x) => x.tags))],
+          maxAmountPaise: live.reduce((m, x) => Math.max(m, x.amount), 0),
           count: (nf) => applyFilter(live, nf, { ...maps, lang }).length,
         }}
       />
@@ -1028,7 +988,7 @@ export function Entries() {
         onClose={() => setActionSheetTxn(null)}
         onEdit={(txn) => {
           setActionSheetTxn(null)
-          navigate(txn.direction === 'transfer' ? '/entries' : `/add/${txn.direction}?edit=${txn.id}`)
+          navigate(`/add/${txn.direction}?edit=${txn.id}`)
         }}
         onRename={(txn) => {
           setActionSheetTxn(null)
@@ -1147,18 +1107,24 @@ function FilterSheet({
     accounts: ReturnType<typeof useData>['accounts']
     parties: ReturnType<typeof useData>['parties']
     nm: ReturnType<typeof useData>['nm']
-    tags: string[]
+    maxAmountPaise: number
     count: (f: Filter) => number
   }
 }) {
   const { t } = useTranslation()
   const [f, setF] = useState<Filter>(value)
+  const [contactQ, setContactQ] = useState('')
+  const [section, setSection] = useState<'type' | 'date' | 'register' | 'person' | 'amount'>('type')
 
   useEffect(() => {
-    if (open) setF(value)
+    if (open) {
+      setF(value)
+      setContactQ('')
+      setSection('type')
+    }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (k: 'cats' | 'wallets' | 'parties' | 'tags', id: string) =>
+  const toggle = (k: 'cats' | 'parties', id: string) =>
     setF({
       ...f,
       [k]: f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id],
@@ -1169,12 +1135,35 @@ function FilterSheet({
     r: periodRange(p),
   }))
   const parents = ctx.categories.filter((c) => !c.parentId && !c.hidden && !isSystemCategory(c) && (!f.dir || c.direction === f.dir))
+  const filteredParties = useMemo(() => {
+    const q = contactQ.trim()
+    const list = [...ctx.parties].sort((a, b) => a.name.localeCompare(b.name))
+    if (!q) return list
+    return list.filter((p) => matches(`${p.name} ${p.nameAlt || ''} ${p.phone || ''}`, q))
+  }, [ctx.parties, contactQ])
+
+  const sections: {
+    key: 'type' | 'date' | 'register' | 'person' | 'amount'
+    label: string
+    count: number
+  }[] = [
+    { key: 'type', label: t('filter.direction') || 'Type', count: f.dir ? 1 : 0 },
+    { key: 'date', label: t('filter.dateRange') || 'Date', count: f.from || f.to ? 1 : 0 },
+    { key: 'register', label: t('filter.category') || 'Register', count: f.cats.length },
+    { key: 'person', label: t('filter.party') || 'Person', count: f.parties.length },
+    {
+      key: 'amount',
+      label: t('filter.amount') || 'Amount',
+      count: f.min !== undefined || f.max !== undefined ? 1 : 0,
+    },
+  ]
 
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title={t('filter.title') || 'Filter Entries'}
+      widthCls="md:w-[640px]"
       footer={
         <div className="grid grid-cols-[auto_1fr] gap-2.5">
           <Btn tone="ghost" onClick={() => setF(emptyFilter())}>
@@ -1186,123 +1175,363 @@ function FilterSheet({
         </div>
       }
     >
-      <div className="space-y-4">
-        <Field label={t('filter.direction') || 'Direction'}>
-          <div className="flex flex-wrap gap-2">
-            <Chip active={!f.dir} onClick={() => setF({ ...f, dir: undefined })}>
-              {t('filter.both') || 'All'}
-            </Chip>
-            <Chip
-              active={f.dir === 'in'}
-              color="#34C759"
-              onClick={() => setF({ ...f, dir: 'in' })}
-            >
-              ↓ {t('act.in') || 'Money In'}
-            </Chip>
-            <Chip
-              active={f.dir === 'out'}
-              color="#FF3B30"
-              onClick={() => setF({ ...f, dir: 'out' })}
-            >
-              ↑ {t('act.out') || 'Money Out'}
-            </Chip>
-          </div>
-        </Field>
-
-        <Field label={t('filter.dateRange') || 'Date Range'}>
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {quick.map(({ p, r }) => (
-              <Chip
-                key={p}
-                active={f.from === r.from && f.to === r.to}
-                onClick={() => setF({ ...f, from: r.from, to: r.to })}
+      <div className="flex min-h-[340px] items-stretch gap-3 sm:gap-4">
+        {/* Left Column: Filter Categories */}
+        <nav
+          aria-label="Filter categories"
+          className="w-[116px] shrink-0 space-y-1 border-r border-black/[0.07] pr-2.5 dark:border-white/[0.08] sm:w-[144px] sm:pr-3"
+        >
+          {sections.map((s) => {
+            const active = section === s.key
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setSection(s.key)}
+                className={`apple-press flex w-full items-center justify-between gap-1.5 rounded-xl px-2.5 py-2.5 text-left text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]'
+                    : 'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-[#2C2C2E]'
+                }`}
               >
-                {t(`period.${p}`) || p}
-              </Chip>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="date"
-              aria-label={t('period.from')}
-              className={inputCls}
-              value={f.from ?? ''}
-              onChange={(e) => setF({ ...f, from: e.target.value || undefined })}
-            />
-            <input
-              type="date"
-              aria-label={t('period.to')}
-              className={inputCls}
-              value={f.to ?? ''}
-              onChange={(e) => setF({ ...f, to: e.target.value || undefined })}
-            />
-          </div>
-        </Field>
+                <span className="truncate">{s.label}</span>
+                {s.count > 0 && (
+                  <span
+                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      active
+                        ? 'bg-[#007AFF] text-white dark:bg-[#0A84FF]'
+                        : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200'
+                    }`}
+                  >
+                    {s.count}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </nav>
 
-        <Field label={t('filter.category') || 'Registers'}>
-          <div className="flex flex-wrap gap-2">
-            {parents
-              .flatMap((c) => [c, ...ctx.categories.filter((k) => k.parentId === c.id)])
-              .map((c) => (
-                <Chip
-                  key={c.id}
-                  active={f.cats.includes(c.id)}
-                  color={c.color}
-                  onClick={() => toggle('cats', c.id)}
-                >
-                  <AppIcon name={c.icon} className="h-3.5 w-3.5 shrink-0" />
-                  <span>{ctx.nm(c)}</span>
+        {/* Right Column: Active Filter Details */}
+        <div className="min-w-0 flex-1">
+          {section === 'type' && (
+            <Field label={t('filter.direction') || 'Type'}>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip active={!f.dir} onClick={() => setF({ ...f, dir: undefined })}>
+                  {t('filter.both') || 'All'}
                 </Chip>
-              ))}
-          </div>
-        </Field>
+                <Chip
+                  active={f.dir === 'in'}
+                  color="#34C759"
+                  onClick={() => setF({ ...f, dir: 'in' })}
+                >
+                  ↓ {t('act.in') || 'Money In'}
+                </Chip>
+                <Chip
+                  active={f.dir === 'out'}
+                  color="#FF3B30"
+                  onClick={() => setF({ ...f, dir: 'out' })}
+                >
+                  ↑ {t('act.out') || 'Money Out'}
+                </Chip>
+              </div>
+            </Field>
+          )}
 
-        {ctx.parties.length > 0 && (
-          <Field label={t('filter.party') || 'Parties'}>
-            <div className="flex flex-wrap gap-1.5">
-              {ctx.parties.map((p) => (
-                <Chip
-                  key={p.id}
-                  active={f.parties.includes(p.id)}
-                  color="#FF9500"
-                  onClick={() => toggle('parties', p.id)}
-                >
-                  <span>{p.name.replace(/\s*\([^)]*\)$/, '').trim()}</span>
-                </Chip>
-              ))}
+          {section === 'date' && (
+            <Field label={t('filter.dateRange') || 'Date Range'}>
+              <div className="mb-2.5 flex flex-wrap gap-1.5">
+                {quick.map(({ p, r }) => (
+                  <Chip
+                    key={p}
+                    active={f.from === r.from && f.to === r.to}
+                    onClick={() => setF({ ...f, from: r.from, to: r.to })}
+                  >
+                    {t(`period.${p}`) || p}
+                  </Chip>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <AppleDatePicker
+                  ariaLabel={t('period.from')}
+                  value={f.from ?? ''}
+                  max={f.to}
+                  onChange={(v) => setF({ ...f, from: v || undefined })}
+                />
+                <AppleDatePicker
+                  ariaLabel={t('period.to')}
+                  value={f.to ?? ''}
+                  min={f.from}
+                  onChange={(v) => setF({ ...f, to: v || undefined })}
+                />
+              </div>
+            </Field>
+          )}
+
+          {section === 'register' && (
+            <Field label={t('filter.category') || 'Registers'}>
+              <div className="flex flex-wrap gap-1.5">
+                {parents
+                  .flatMap((c) => [c, ...ctx.categories.filter((k) => k.parentId === c.id)])
+                  .map((c) => (
+                    <Chip
+                      key={c.id}
+                      active={f.cats.includes(c.id)}
+                      color={c.color}
+                      onClick={() => toggle('cats', c.id)}
+                    >
+                      <AppIcon name={c.icon} className="h-3.5 w-3.5 shrink-0" />
+                      <span>{ctx.nm(c)}</span>
+                    </Chip>
+                  ))}
+              </div>
+            </Field>
+          )}
+
+          {section === 'person' && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
+                  {t('filter.party') || 'Person'}
+                  {f.parties.length > 0 && (
+                    <span className="ml-1.5 rounded-full bg-[#007AFF]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]">
+                      {f.parties.length}
+                    </span>
+                  )}
+                </span>
+                {f.parties.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setF({ ...f, parties: [] })}
+                    className="apple-press text-[11px] font-semibold text-[#007AFF] hover:underline dark:text-[#0A84FF]"
+                  >
+                    {t('act.clear') || 'Clear'}
+                  </button>
+                )}
+              </div>
+
+              {/* Search Contacts */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E93]" />
+                <input
+                  type="search"
+                  value={contactQ}
+                  onChange={(e) => setContactQ(e.target.value)}
+                  placeholder={t('party.searchPh') || 'Search contacts…'}
+                  aria-label={t('party.searchPh') || 'Search contacts'}
+                  className="h-10 w-full rounded-xl border border-black/[0.08] bg-neutral-50 pl-8 pr-7 text-base font-medium text-neutral-900 placeholder-[#8E8E93] outline-none transition-colors focus:border-[#007AFF] focus:bg-white dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-white dark:focus:border-[#0A84FF] sm:h-9 sm:text-xs"
+                />
+                {contactQ && (
+                  <button
+                    type="button"
+                    onClick={() => setContactQ('')}
+                    aria-label={t('act.clear') || 'Clear search'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-neutral-400 hover:text-neutral-700 dark:hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Multiselect Contacts List */}
+              <div className="max-h-[260px] divide-y divide-black/[0.05] overflow-y-auto overscroll-contain rounded-2xl border border-black/[0.08] bg-white dark:divide-white/[0.06] dark:border-white/[0.1] dark:bg-[#1C1C1E] sm:max-h-[320px]">
+                {filteredParties.length === 0 ? (
+                  <div className="px-3 py-8 text-center text-xs text-[#8E8E93] dark:text-[#A1A1A6]">
+                    {ctx.parties.length === 0 ? 'No contacts yet' : 'No matching contacts'}
+                  </div>
+                ) : (
+                  filteredParties.map((p) => {
+                    const selected = f.parties.includes(p.id)
+                    const cleanName = p.name.replace(/\s*\([^)]*\)$/, '').trim()
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggle('parties', p.id)}
+                        aria-pressed={selected}
+                        className={`apple-press flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
+                          selected
+                            ? 'bg-[#007AFF]/[0.08] dark:bg-[#0A84FF]/15'
+                            : 'hover:bg-neutral-50 dark:hover:bg-[#2C2C2E]/60'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                            selected
+                              ? 'border-[#007AFF] bg-[#007AFF] text-white dark:border-[#0A84FF] dark:bg-[#0A84FF]'
+                              : 'border-neutral-300 bg-white dark:border-neutral-600 dark:bg-transparent'
+                          }`}
+                        >
+                          {selected && <Check className="h-3 w-3 stroke-[3]" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-semibold text-neutral-900 dark:text-white">
+                            {cleanName}
+                          </div>
+                          {p.phone && (
+                            <div className="truncate text-[10px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                              {p.phone}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    )
+                  })
+                )}
+              </div>
             </div>
-          </Field>
-        )}
+          )}
 
-        <Field label={t('filter.amount') || 'Amount Range'}>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              className={inputCls}
-              inputMode="numeric"
-              placeholder={t('filter.min') || 'Min ₹'}
-              value={f.min !== undefined ? f.min / 100 : ''}
-              onChange={(e) =>
-                setF({
-                  ...f,
-                  min: e.target.value ? rupeesToPaise(e.target.value) : undefined,
-                })
-              }
+          {section === 'amount' && (
+            <PriceRangeFilter
+              label={t('filter.amount') || 'Amount Range'}
+              minPh={t('filter.min') || 'Min ₹'}
+              maxPh={t('filter.max') || 'Max ₹'}
+              minPaise={f.min}
+              maxPaise={f.max}
+              maxAmountPaise={ctx.maxAmountPaise}
+              onChange={(min, max) => setF({ ...f, min, max })}
             />
-            <input
-              className={inputCls}
-              inputMode="numeric"
-              placeholder={t('filter.max') || 'Max ₹'}
-              value={f.max !== undefined ? f.max / 100 : ''}
-              onChange={(e) =>
-                setF({
-                  ...f,
-                  max: e.target.value ? rupeesToPaise(e.target.value) : undefined,
-                })
-              }
-            />
-          </div>
-        </Field>
+          )}
+        </div>
       </div>
     </Sheet>
+  )
+}
+
+/** Draggable dual-thumb price range slider synced with Min / Max rupee inputs. */
+function PriceRangeFilter({
+  label,
+  minPh,
+  maxPh,
+  minPaise,
+  maxPaise,
+  maxAmountPaise,
+  onChange,
+}: {
+  label: string
+  minPh: string
+  maxPh: string
+  minPaise?: number
+  maxPaise?: number
+  maxAmountPaise: number
+  onChange: (min?: number, max?: number) => void
+}) {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const activeThumbRef = useRef<'min' | 'max' | null>(null)
+
+  const rawMaxR = Math.max(10_000, Math.ceil(maxAmountPaise / 100))
+  const stepR = rawMaxR <= 5_000 ? 50 : rawMaxR <= 50_000 ? 500 : rawMaxR <= 200_000 ? 1_000 : 5_000
+  const ceilR = Math.ceil(rawMaxR / stepR) * stepR
+
+  const minR = minPaise !== undefined ? Math.max(0, Math.min(ceilR, Math.round(minPaise / 100))) : 0
+  const maxR = maxPaise !== undefined ? Math.max(minR, Math.min(ceilR, Math.round(maxPaise / 100))) : ceilR
+
+  const minPct = (minR / ceilR) * 100
+  const maxPct = (maxR / ceilR) * 100
+
+  const snapFromClientX = (clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0) return 0
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+    return Math.round((ratio * ceilR) / stepR) * stepR
+  }
+
+  const commit = (nextMinR: number, nextMaxR: number) => {
+    onChange(nextMinR > 0 ? nextMinR * 100 : undefined, nextMaxR < ceilR ? nextMaxR * 100 : undefined)
+  }
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const snapped = snapFromClientX(e.clientX)
+    const distMin = Math.abs(snapped - minR)
+    const distMax = Math.abs(snapped - maxR)
+    const thumb: 'min' | 'max' =
+      distMin < distMax ? 'min' : distMax < distMin ? 'max' : snapped >= maxR ? 'max' : 'min'
+    activeThumbRef.current = thumb
+    if (thumb === 'min') commit(Math.min(snapped, maxR), maxR)
+    else commit(minR, Math.max(snapped, minR))
+  }
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activeThumbRef.current) return
+    const snapped = snapFromClientX(e.clientX)
+    if (activeThumbRef.current === 'min') {
+      commit(Math.min(snapped, maxR), maxR)
+    } else {
+      commit(minR, Math.max(snapped, minR))
+    }
+  }
+
+  const onPointerUp = () => {
+    activeThumbRef.current = null
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">{label}</span>
+        <span className="tabular-numbers text-[11px] font-bold text-[#007AFF] dark:text-[#0A84FF]">
+          {money(minR * 100)} – {money(maxR * 100)}
+          {maxPaise === undefined ? '+' : ''}
+        </span>
+      </div>
+
+      {/* Draggable Dual-Thumb Slider */}
+      <div
+        ref={trackRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        className="relative flex h-7 w-full cursor-pointer touch-none select-none items-center"
+        aria-label={label}
+      >
+        <div className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-700" />
+        <div
+          className="absolute h-1.5 rounded-full bg-[#007AFF] dark:bg-[#0A84FF]"
+          style={{ left: `${minPct}%`, right: `${100 - maxPct}%` }}
+        />
+        <div
+          role="slider"
+          aria-label={minPh}
+          aria-valuemin={0}
+          aria-valuemax={maxR}
+          aria-valuenow={minR}
+          className="absolute h-5 w-5 -translate-x-1/2 rounded-full border-2 border-[#007AFF] bg-white shadow-md transition-transform active:scale-110 dark:border-[#0A84FF]"
+          style={{ left: `${minPct}%` }}
+        />
+        <div
+          role="slider"
+          aria-label={maxPh}
+          aria-valuemin={minR}
+          aria-valuemax={ceilR}
+          aria-valuenow={maxR}
+          className="absolute h-5 w-5 -translate-x-1/2 rounded-full border-2 border-[#007AFF] bg-white shadow-md transition-transform active:scale-110 dark:border-[#0A84FF]"
+          style={{ left: `${maxPct}%` }}
+        />
+      </div>
+
+      {/* Exact Min / Max Inputs */}
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          className={`${inputCls} h-10 text-sm sm:h-9 sm:text-xs`}
+          inputMode="numeric"
+          placeholder={minPh}
+          value={minPaise !== undefined ? minPaise / 100 : ''}
+          onChange={(e) =>
+            onChange(e.target.value ? rupeesToPaise(e.target.value) : undefined, maxPaise)
+          }
+        />
+        <input
+          className={`${inputCls} h-10 text-sm sm:h-9 sm:text-xs`}
+          inputMode="numeric"
+          placeholder={maxPh}
+          value={maxPaise !== undefined ? maxPaise / 100 : ''}
+          onChange={(e) =>
+            onChange(minPaise, e.target.value ? rupeesToPaise(e.target.value) : undefined)
+          }
+        />
+      </div>
+    </div>
   )
 }
