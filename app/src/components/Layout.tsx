@@ -37,7 +37,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Full-Width Sticky Translucent Header */}
       <AppleHeader
         subtitle={t('app.name') || 'RegisterBook'}
-        showBack={loc.pathname.startsWith('/team')}
+        showBack={loc.pathname !== '/' && loc.pathname !== '/entries' && loc.pathname !== '/more'}
       />
 
       {/* Drawer + Main Content Row */}

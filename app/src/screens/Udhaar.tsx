@@ -9,7 +9,7 @@ import { useData } from '../store'
 import type { LedgerLine } from '../db/types'
 import { daysBetween, money, todayISO } from '../lib/format'
 import { matches } from '../lib/translit'
-import { BackButton, Empty } from '../components/ui'
+import { Empty } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
 
@@ -62,18 +62,15 @@ export function Udhaar() {
     <div className="space-y-4">
       {/* Title & Quick Actions */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <BackButton />
-          <div>
-            <h1 className="apple-large-title text-neutral-900 dark:text-white">
-              {t('udhaar.title') || 'Udhaar Ledger'}
-            </h1>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-              {tab === 'get'
-                ? `To Receive: ${money(balances.receivable)}`
-                : `To Pay: ${money(balances.payable)}`}
-            </p>
-          </div>
+        <div>
+          <h1 className="apple-large-title text-neutral-900 dark:text-white">
+            {t('udhaar.title') || 'Udhaar Ledger'}
+          </h1>
+          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+            {tab === 'get'
+              ? `To Receive: ${money(balances.receivable)}`
+              : `To Pay: ${money(balances.payable)}`}
+          </p>
         </div>
         <div className="flex gap-2">
           <button

@@ -16,7 +16,7 @@ import { isSystemCategory } from '../lib/systemCategory'
 export { isSystemCategory }
 
 function isHiddenInMenu(c: Category): boolean {
-  return !!c.hidden || isSystemCategory(c)
+  return isSystemCategory(c)
 }
 
 export function useCategoryStats() {

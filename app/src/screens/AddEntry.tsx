@@ -18,7 +18,7 @@ import type { Direction, Txn } from '../db/types'
 import { undoSave, useData, useToast } from '../store'
 import { PartyPicker, resolveOrCreateParty } from '../components/PartyPicker'
 import { TranslitInput } from '../components/TranslitInput'
-import { BackButton, CatIcon, Confirm, cx } from '../components/ui'
+import { CatIcon, Confirm, cx } from '../components/ui'
 import { AppleDatePicker } from '../components/apple/AppleDatePicker'
 import { AttachBox, FieldInput, fieldsFor, formLabelCls, isAttachment } from '../components/CustomFields'
 import { money, todayISO, addDaysISO, goBack } from '../lib/format'
@@ -246,8 +246,6 @@ export function AddEntry() {
 
   const header = (
     <div className="mb-4 flex items-center gap-3">
-      <BackButton onClick={leave} label={t('act.back') || 'Back'} />
-
       {/* iOS Segmented Direction Pill */}
       <div className="flex flex-1 items-center rounded-xl bg-neutral-200/80 p-1 dark:bg-[#1C1C1E] dark:border dark:border-white/10">
         {(['in', 'out'] as const).map((d) => {
@@ -415,10 +413,7 @@ export function AddEntry() {
   if (!access.canWriteAny || (editing && !access.canEdit(editing.categoryId))) {
     return (
       <div className="w-full space-y-4">
-        <div className="flex items-center gap-3">
-          <BackButton onClick={() => goBack(nav)} label={t('act.back') || 'Back'} />
-          <h1 className="apple-headline text-neutral-900 dark:text-white">{hi ? 'सिर्फ़ देखने की अनुमति' : 'View only'}</h1>
-        </div>
+        <h1 className="apple-headline text-neutral-900 dark:text-white">{hi ? 'सिर्फ़ देखने की अनुमति' : 'View only'}</h1>
         <div className="apple-card p-5 text-sm text-neutral-600 dark:text-neutral-300">
           {editing
             ? hi ? 'आप इस रजिस्टर को सिर्फ़ देख सकते हैं, बदल नहीं सकते।' : 'You can view this register but not change its entries.'

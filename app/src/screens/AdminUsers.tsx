@@ -9,7 +9,7 @@ import { adminCreateUser, adminListUsers, adminSetDisabled, adminSetPassword, is
 import type { MemberRole } from '../db/types'
 import { isMobile, normalizePhone } from '../lib/auth'
 import { useToast } from '../store'
-import { BackButton, Btn, cx, inputCls } from '../components/ui'
+import { Btn, cx, inputCls } from '../components/ui'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never')
 
@@ -91,10 +91,7 @@ export function AdminUsers() {
   if (state !== 'ready') {
     return (
       <div className="mx-auto max-w-lg space-y-3">
-        <div className="flex items-center gap-2.5">
-          <BackButton />
-          <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
-        </div>
+        <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
         <div className="apple-card p-6 text-center">
           <ShieldCheck className="mx-auto mb-3 h-8 w-8 text-neutral-400" />
           <p className="apple-headline text-neutral-900 dark:text-white">{state === 'denied' ? 'Admins only' : 'Admin panel unavailable'}</p>
@@ -106,12 +103,9 @@ export function AdminUsers() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <div className="flex items-start gap-3">
-        <BackButton />
-        <div>
-          <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
-          <p className="text-xs text-neutral-500">RegisterBook is invite-only. Add someone with a starting password, share it with them, and they sign in with their mobile number + password. If the number already has an account, only the shop access is added.</p>
-        </div>
+      <div>
+        <h1 className="apple-title-2 text-neutral-900 dark:text-white">Users</h1>
+        <p className="text-xs text-neutral-500">RegisterBook is invite-only. Add someone with a starting password, share it with them, and they sign in with their mobile number + password. If the number already has an account, only the shop access is added.</p>
       </div>
 
       <form onSubmit={add} className="apple-card grid gap-3 p-4 md:grid-cols-3 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr_0.8fr_auto] md:items-end">

@@ -13,7 +13,7 @@ import type { Category, Direction } from '../db/types'
 import { ICONS } from '../db/seed'
 import { useData, useToast } from '../store'
 import { hasDevanagari, toDevanagari, toRoman } from '../lib/translit'
-import { BackButton, Btn, CatIcon, Chip, Confirm, Field, Sheet } from '../components/ui'
+import { Btn, CatIcon, Chip, Confirm, Field, Sheet } from '../components/ui'
 import { FieldsEditor } from '../components/CustomFields'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
@@ -160,16 +160,13 @@ export function Categories() {
     <div className="space-y-4">
       {/* Title & Add Category Button */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-3">
-          <BackButton />
-          <div>
-            <h1 className="apple-large-title text-neutral-900 dark:text-white">
-              {t('cat.title') || 'Registers'}
-            </h1>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-              {access.isAdmin ? 'Organize your Money In and Money Out categories' : 'Registers shared with you'}
-            </p>
-          </div>
+        <div>
+          <h1 className="apple-large-title text-neutral-900 dark:text-white">
+            {t('cat.title') || 'Registers'}
+          </h1>
+          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+            {access.isAdmin ? 'Organize your Money In and Money Out categories' : 'Registers shared with you'}
+          </p>
         </div>
         <div className={access.isAdmin ? 'flex items-center gap-2' : 'hidden'}>
           <button
@@ -272,7 +269,7 @@ export function Categories() {
                 key={c.id}
                 className={`group flex w-full items-center gap-3.5 p-3.5 text-left transition-colors hover:bg-neutral-50/70 dark:hover:bg-[#2C2C2E]/60 ${
                   c.parentId ? 'pl-10' : ''
-                } ${c.hidden ? 'opacity-40' : ''}`}
+                }`}
               >
                 <Link
                   href={filterHref({ cats: [c.id], dir: c.direction })}
@@ -284,11 +281,6 @@ export function Categories() {
                       <span className="truncate text-base font-semibold text-neutral-900 group-hover:text-[#007AFF] transition-colors dark:text-white dark:group-hover:text-[#0A84FF]">
                         {nm(c)}
                       </span>
-                      {c.hidden && (
-                        <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold text-neutral-700 dark:bg-[#2C2C2E] dark:text-[#A1A1A6]">
-                          {t('cat.hidden') || 'Hidden'}
-                        </span>
-                      )}
                     </div>
                     <div className="truncate text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
                       {c.name_en === nm(c) ? c.name_hi : c.name_en} · {count(c.id)} entries
@@ -552,7 +544,7 @@ function CategoryEditor({
   const [mergeTo, setMergeTo] = useState<Category | null>(null)
   const [showMerge, setShowMerge] = useState(false)
 
-  const save = (hidden = cat?.hidden) => {
+  const save = () => {
     const n = name.trim()
     if (!n) return
     const roman = hasDevanagari(n) ? toRoman(n).replace(/^./, (c) => c.toUpperCase()) : n
@@ -570,7 +562,7 @@ function CategoryEditor({
       icon,
       color,
       isDefault: cat?.isDefault ?? false,
-      hidden,
+      hidden: false,
       special: cat?.special,
       fields: fields
         .map((f) => ({ ...f, label: f.label.trim(), options: f.options?.map((o) => o.trim()).filter(Boolean) }))
@@ -587,15 +579,9 @@ function CategoryEditor({
       widthCls="md:w-[560px]"
       footer={
         <div className="grid grid-cols-2 gap-2.5">
-          {cat && !fieldsOnly ? (
-            <Btn tone="ghost" onClick={() => save(!cat.hidden)}>
-              {cat.hidden ? t('cat.show') || 'Unhide' : t('cat.hide') || 'Hide'}
-            </Btn>
-          ) : (
-            <Btn tone="ghost" onClick={onClose}>
-              {t('act.cancel') || 'Cancel'}
-            </Btn>
-          )}
+          <Btn tone="ghost" onClick={onClose}>
+            {t('act.cancel') || 'Cancel'}
+          </Btn>
           <Btn tone="blue" disabled={!name.trim()} onClick={() => save()}>
             {t('act.save') || 'Save'}
           </Btn>

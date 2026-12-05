@@ -349,13 +349,6 @@ function PersonDetail({ m, grants, isAdmin, cloud, onChanged, onRemoved, toast }
         </button>
       )}
 
-      {canManage && !m.isCurrentUser && (
-        <button type="button" onClick={() => setConfirmRemove(true)}
-          className="apple-press flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#FF3B30]/[0.08] py-2.5 text-sm font-bold text-[#FF3B30] dark:bg-[#FF453A]/15 dark:text-[#FF453A]">
-          <Trash2 className="h-4 w-4" /> {hi ? 'बिज़नेस से हटाएँ' : 'Remove from business'}
-        </button>
-      )}
-
       <Confirm
         open={confirmRemove}
         icon="Trash2"

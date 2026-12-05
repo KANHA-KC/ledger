@@ -25,7 +25,7 @@ import { undelete, hardDelete, undeleteCategory, hardDeleteCategory } from '../d
 import { syncOrphanedCategoriesToBin } from '../db/seed'
 import { addDaysISO, daysBetween, formatDate, money, todayISO } from '../lib/format'
 import { download, printHTML, toCSV } from '../lib/export'
-import { BackButton, CatIcon, Empty, Money, Confirm } from '../components/ui'
+import { CatIcon, Empty, Money, Confirm } from '../components/ui'
 import type { Category, Txn } from '../db/types'
 import { TranslitInput } from '../components/TranslitInput'
 import { matches } from '../lib/translit'
@@ -509,17 +509,14 @@ export function Bin() {
     <div className="w-full space-y-4">
       {/* Header with Title and Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <BackButton />
-          <div>
-            <h1 className="apple-large-title text-neutral-900 dark:text-white">
-              {t('bin.title') || 'Recycle Bin'}
-            </h1>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-              {t('bin.note') ||
-                'Deleted entries and registers stay here for 30 days before permanent removal'}
-            </p>
-          </div>
+        <div>
+          <h1 className="apple-large-title text-neutral-900 dark:text-white">
+            {t('bin.title') || 'Recycle Bin'}
+          </h1>
+          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+            {t('bin.note') ||
+              'Deleted entries and registers stay here for 30 days before permanent removal'}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

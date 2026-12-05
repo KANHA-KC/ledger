@@ -53,7 +53,6 @@ export function BusinessSwitcher({ variant }: { variant: 'header' | 'sidebar' | 
       {variant === 'sidebar' && (
         <button type="button" onClick={() => setOpen(true)}
           className="apple-press mb-4 flex w-full items-center gap-2.5 rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-left shadow-sm dark:border-white/[0.08] dark:bg-[#2C2C2E]">
-          <Initial name={name} className="h-7 w-7 text-xs" />
           <span className="min-w-0 flex-1">
             <span className="block text-[10px] font-semibold text-neutral-400">Business</span>
             <span className="block truncate text-sm font-bold text-neutral-900 dark:text-white">{name}</span>

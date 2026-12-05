@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Phone, MessageCircle, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { useData } from '../store'
 import { formatDate, money } from '../lib/format'
-import { BackButton, CatIcon, Empty, Money } from '../components/ui'
+import { CatIcon, Empty, Money } from '../components/ui'
 
 function reminderLink(phone: string, text: string) {
   const p = phone.replace(/\D/g, '')
@@ -22,7 +22,6 @@ export function PartyDetail() {
   if (!p) {
     return (
       <div className="space-y-4">
-        <BackButton />
         <div className="apple-card p-12 text-center">
           <Empty icon="Search" title="Party Not Found" />
         </div>
@@ -72,7 +71,6 @@ export function PartyDetail() {
     <div className="space-y-4">
       {/* iOS Contact Header */}
       <div className="flex items-center gap-3">
-        <BackButton />
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#007AFF] text-xl font-bold text-white shadow-sm">
           {p.name.slice(0, 1).toUpperCase()}
         </div>
