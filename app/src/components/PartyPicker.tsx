@@ -2,11 +2,11 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, X } from 'lucide-react'
+import { Check, Trash2, X } from 'lucide-react'
 import { db, uuid } from '../db/db'
 import { markDirty } from '../lib/sync'
 import type { Party } from '../db/types'
-import { useData } from '../store'
+import { useData, useToast } from '../store'
 import { hasDevanagari, matches, toDevanagari, toRoman } from '../lib/translit'
 import { Money, cx } from './ui'
 import { TranslitInput } from './TranslitInput'
@@ -101,10 +101,27 @@ export function PartyPicker({
   text: string
   onChange: (partyId: string | null, text: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const hi = i18n.language === 'hi'
   const { parties, balances } = useData()
+  const toast = useToast()
   const [open, setOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const deleteSavedParty = async (p: Party, displayName: string) => {
+    const now = new Date().toISOString()
+    await db.parties.update(p.id, { deletedAt: now, updatedAt: now })
+    await markDirty('parties', p.businessId, p.id)
+    if (value === p.id) onChange(null, '')
+    toast({
+      text: hi ? `${displayName} हटाया गया` : `Removed ${displayName}`,
+      tone: 'info',
+      undo: async () => {
+        await db.parties.update(p.id, { deletedAt: null, updatedAt: new Date().toISOString() })
+        await markDirty('parties', p.businessId, p.id)
+      },
+    })
+  }
 
   const activeParties = useMemo(() => parties.filter((p) => !p.deletedAt), [parties])
 
@@ -147,46 +164,71 @@ export function PartyPicker({
         {suggestions.map((p) => {
           const isSelected = value === p.id
           const bal = balances.byParty.get(p.id) ?? 0
-          const showAlt = p.nameAlt && p.nameAlt.trim().toLowerCase() !== p.name.trim().toLowerCase()
-          const sub = [showAlt ? p.nameAlt : '', p.phone ? `+91 ${p.phone}` : '']
-            .filter(Boolean)
-            .join(' · ')
+          const displayName = hi
+            ? hasDevanagari(p.name)
+              ? p.name
+              : p.nameAlt && hasDevanagari(p.nameAlt)
+              ? p.nameAlt
+              : p.name
+            : !hasDevanagari(p.name)
+            ? p.name
+            : p.nameAlt && !hasDevanagari(p.nameAlt)
+            ? p.nameAlt
+            : p.name
+          const sub = p.phone ? `+91 ${p.phone}` : ''
           return (
-            <button
+            <div
               key={p.id}
-              type="button"
               role="option"
               aria-selected={isSelected}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onChange(p.id, p.name)
-                setOpen(false)
-              }}
               className={cx(
-                'apple-press flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
+                'flex w-full items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors',
                 isSelected
                   ? 'bg-[#007AFF]/10 font-semibold text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]'
                   : 'text-neutral-900 hover:bg-neutral-100 dark:text-white dark:hover:bg-[#2C2C2E]'
               )}
             >
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{p.name}</div>
-                {sub && (
-                  <div className="truncate text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">{sub}</div>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {bal !== 0 && (
-                  <Money
-                    paise={Math.abs(bal)}
-                    tone={bal > 0 ? 'in' : 'out'}
-                    size="sm"
-                    className="text-xs font-semibold"
-                  />
-                )}
-                {isSelected && <Check className="h-4 w-4 text-[#007AFF] dark:text-[#0A84FF]" />}
-              </div>
-            </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onChange(p.id, displayName)
+                  setOpen(false)
+                }}
+                className="apple-press flex min-w-0 flex-1 items-center justify-between gap-2.5 text-left"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{displayName}</div>
+                  {sub && (
+                    <div className="truncate text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">{sub}</div>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {bal !== 0 && (
+                    <Money
+                      paise={Math.abs(bal)}
+                      tone={bal > 0 ? 'in' : 'out'}
+                      size="sm"
+                      className="text-xs font-semibold"
+                    />
+                  )}
+                  {isSelected && <Check className="h-4 w-4 text-[#007AFF] dark:text-[#0A84FF]" />}
+                </div>
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void deleteSavedParty(p, displayName)
+                }}
+                aria-label={hi ? `${displayName} हटाएँ` : `Delete ${displayName}`}
+                title={hi ? 'हटाएँ' : 'Delete'}
+                className="apple-press flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )
         })}
       </div>

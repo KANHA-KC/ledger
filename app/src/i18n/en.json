@@ -52,7 +52,7 @@
     "title": "Entries", "summary": "{count, plural, one {# entry} other {# entries}} · {total}", "searchPh": "Search note, person, register",
     "dayIn": "in {amount}", "dayOut": "out {amount}", "empty": "No entries match", "emptyAll": "No entries yet",
     "onCredit": "Udhaar", "transfer": "Moved", "deleteConfirm": "Delete this entry? It will stay in the Bin for 30 days.", "deleted": "Moved to Bin",
-    "dateCol": "Date", "typeCol": "Type", "catCol": "Register", "noteCol": "Description / Note", "walletCol": "Wallet", "amountCol": "Amount", "actionsCol": "Action",
+    "dateCol": "Date", "typeCol": "Type", "catCol": "Register", "noteCol": "Notes", "walletCol": "Wallet", "amountCol": "Amount", "actionsCol": "Action",
     "selectAll": "Select all", "selectedCount": "{count, plural, one {# selected} other {# selected}}", "selectedTotal": "Total: {total}",
     "bulkDelete": "Delete ({count})", "bulkDeleteConfirm": "Move {count, plural, one {# entry} other {# entries}} to Recycle Bin? They can be restored within 30 days.",
     "bulkDeleted": "Moved {count, plural, one {# entry} other {# entries}} to Recycle Bin",

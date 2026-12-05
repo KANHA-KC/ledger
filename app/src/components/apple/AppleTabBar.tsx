@@ -17,6 +17,7 @@ import {
 import { CategoryNav } from '../CategoryNav'
 import { BusinessSwitcher } from '../BusinessSwitcher'
 import { useData } from '../../store'
+import { backdropClose } from '../ui'
 
 export function AppleTabBar() {
   const pathname = usePathname()
@@ -241,7 +242,7 @@ export function AppleTabBar() {
           aria-modal="true"
           aria-label="Quick Add Menu"
           className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-sm transition-opacity"
-          onClick={() => setShowAddMenu(false)}
+          {...backdropClose(() => setShowAddMenu(false))}
         >
           <div
             className="apple-card mx-auto mb-[max(1.5rem,env(safe-area-inset-bottom,0px))] w-[92%] max-w-sm rounded-[28px] p-4 shadow-2xl dark:bg-[#1C1C1E] border border-black/5 dark:border-white/10"
@@ -382,7 +383,7 @@ function RegistersBottomDrawer({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      onClick={onClose}
+      {...backdropClose(onClose)}
       className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-sm transition-opacity duration-[260ms] md:hidden"
       style={{ opacity: visible ? 1 : 0 }}
     >

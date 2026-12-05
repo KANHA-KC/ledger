@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from '../lib/navigation'
 import { useTranslation } from 'react-i18next'
 import { AppleTabBar } from './apple/AppleTabBar'
 import { AppleHeader } from './apple/AppleHeader'
+import { DesktopBreadcrumb } from './DesktopBreadcrumb'
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
@@ -49,6 +50,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-6">
           {/* Page Content */}
           <main className="w-full flex-1 px-4 py-4 md:px-6 md:py-6">
+            <DesktopBreadcrumb />
             {children}
           </main>
         </div>

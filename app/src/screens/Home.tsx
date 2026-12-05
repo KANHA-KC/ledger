@@ -15,6 +15,7 @@ import { useData, useToast } from '../store'
 import { isCashIn, isCashOut, saveTxn, softDelete, undelete } from '../db/ledger'
 import type { Txn } from '../db/types'
 import { getSetting, setSetting } from '../db/db'
+import { editTxnHref } from '../lib/addDraft'
 import {
   addDaysISO,
   moneyShort,
@@ -325,7 +326,7 @@ export function Home() {
         onClose={() => setActionTxn(null)}
         onEdit={(txn) => {
           setActionTxn(null)
-          nav(`/add/${txn.direction}?edit=${txn.id}`)
+          nav(editTxnHref(txn))
         }}
         onRename={(txn) => {
           setActionTxn(null)

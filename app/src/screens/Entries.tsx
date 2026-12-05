@@ -30,14 +30,16 @@ import { formatDate, money, periodRange, rupeesToPaise } from '../lib/format'
 import { Btn, CatIcon, Chip, Empty, Field, Sheet, Money, inputCls } from '../components/ui'
 import { TranslitInput } from '../components/TranslitInput'
 import { downloadEntriesCSV, printEntries } from './reportUtils'
+import { editTxnHref } from '../lib/addDraft'
 import { saveTxn, softDelete, undelete } from '../db/ledger'
 import type { Txn } from '../db/types'
 import { EntryRow } from '../components/EntryRow'
 import { AppleDatePicker } from '../components/apple/AppleDatePicker'
 import { EntryActionSheet, QuickRenameModal } from '../components/EntryActionSheet'
 import { isSystemCategory } from '../components/CategoryNav'
+import { fieldsFor, isAttachment, isOwnField, useColumnLabel } from '../components/CustomFields'
 
-type SortField = 'date' | 'category' | 'person' | 'note' | 'amount'
+type SortField = 'date' | 'category' | 'person' | 'note' | 'amount' | `extra:${string}`
 type SortDir = 'asc' | 'desc'
 
 export function Entries() {
@@ -79,6 +81,14 @@ export function Entries() {
     [live, sp.toString(), maps, lang]
   )
 
+  // Show register-specific custom columns only when a single register is selected
+  const singleCat = f.cats.length === 1 ? maps.cats.get(f.cats[0]) : undefined
+  const extraFields = useMemo(() => {
+    if (!singleCat) return []
+    return fieldsFor(singleCat, maps.cats).filter((cf) => isOwnField(cf) && !isAttachment(cf))
+  }, [singleCat, maps.cats])
+  const colLabel = useColumnLabel(extraFields, lang === 'hi')
+
   // Sorted entries
   const list = useMemo(() => {
     const res = [...filteredList]
@@ -99,6 +109,16 @@ export function Entries() {
         diff = pA.localeCompare(pB)
       } else if (sortField === 'note') {
         diff = (a.note || '').localeCompare(b.note || '')
+      } else if (sortField.startsWith('extra:')) {
+        const fid = sortField.slice(6)
+        const va = a.extra?.[fid] ?? ''
+        const vb = b.extra?.[fid] ?? ''
+        const na = Number(va)
+        const nb = Number(vb)
+        diff =
+          va && vb && Number.isFinite(na) && Number.isFinite(nb)
+            ? na - nb
+            : va.localeCompare(vb)
       }
       return sortDir === 'asc' ? diff : -diff
     })
@@ -652,10 +672,24 @@ export function Entries() {
                       onClick={() => handleSort('note')}
                       className="group flex items-center text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:text-neutral-900 dark:hover:text-white"
                     >
-                      <span>{t('entries.noteCol') || 'Description / Note'}</span>
+                      <span>{t('entries.noteCol') || 'Notes'}</span>
                       {renderSortIndicator('note')}
                     </button>
                   </th>
+
+                  {/* Single-register custom columns */}
+                  {extraFields.map((cf) => (
+                    <th key={cf.id} className="whitespace-nowrap px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => handleSort(`extra:${cf.id}`)}
+                        className="group flex items-center text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:text-neutral-900 dark:hover:text-white"
+                      >
+                        <span>{colLabel(cf)}</span>
+                        {renderSortIndicator(`extra:${cf.id}`)}
+                      </button>
+                    </th>
+                  ))}
 
                   {/* Amount Column (Sortable) */}
                   <th className="px-4 py-3 text-right">
@@ -681,7 +715,7 @@ export function Entries() {
                   const c = x.categoryId ? maps.cats.get(x.categoryId) : undefined
                   const p = x.partyId ? maps.parties.get(x.partyId) : undefined
                   const title = nm(c) || t('misc.noCategory') || 'No register'
-                  const editHref = `/add/${x.direction}?edit=${x.id}`
+                  const editHref = editTxnHref(x)
 
                   return (
                     <tr
@@ -758,6 +792,28 @@ export function Entries() {
                           )}
                         </div>
                       </td>
+
+                      {/* Single-register custom columns */}
+                      {extraFields.map((cf) => {
+                        const raw = x.extra?.[cf.id]
+                        const display =
+                          cf.type === 'money' && raw
+                            ? (() => {
+                                const n = Number(raw)
+                                return Number.isFinite(n) ? `₹${n.toLocaleString('en-IN')}` : `₹${raw}`
+                              })()
+                            : raw || '—'
+                        return (
+                          <td
+                            key={cf.id}
+                            className={`whitespace-nowrap px-4 py-3 text-xs text-neutral-700 dark:text-neutral-200 ${
+                              cf.type === 'money' ? 'tabular-numbers font-medium' : ''
+                            }`}
+                          >
+                            {display}
+                          </td>
+                        )
+                      })}
 
                       {/* Amount */}
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -1003,7 +1059,7 @@ export function Entries() {
         onClose={() => setActionSheetTxn(null)}
         onEdit={(txn) => {
           setActionSheetTxn(null)
-          navigate(`/add/${txn.direction}?edit=${txn.id}`)
+          navigate(editTxnHref(txn))
         }}
         onRename={(txn) => {
           setActionSheetTxn(null)
@@ -1194,7 +1250,7 @@ function FilterSheet({
         {/* Left Column: Filter Categories */}
         <nav
           aria-label="Filter categories"
-          className="w-[116px] shrink-0 space-y-1 border-r border-black/[0.07] pr-2.5 dark:border-white/[0.08] sm:w-[144px] sm:pr-3"
+          className="max-h-[420px] w-[116px] shrink-0 space-y-1 overflow-y-auto overscroll-contain border-r border-black/[0.07] pr-2.5 dark:border-white/[0.08] sm:w-[144px] sm:pr-3"
         >
           {sections.map((s) => {
             const active = section === s.key
@@ -1227,7 +1283,7 @@ function FilterSheet({
         </nav>
 
         {/* Right Column: Active Filter Details */}
-        <div className="min-w-0 flex-1">
+        <div className="max-h-[420px] min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1">
           {section === 'type' && (
             <Field label={t('filter.direction') || 'Type'}>
               <div className="flex flex-wrap gap-1.5">
@@ -1290,7 +1346,6 @@ function FilterSheet({
                     <Chip
                       key={c.id}
                       active={f.cats.includes(c.id)}
-                      color={c.color}
                       onClick={() => toggle('cats', c.id)}
                     >
                       <AppIcon name={c.icon} className="h-3.5 w-3.5 shrink-0" />

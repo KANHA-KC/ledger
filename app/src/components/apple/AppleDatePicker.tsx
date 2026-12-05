@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import { addDaysISO, fromISO, todayISO, toISO } from '../../lib/format'
-import { cx } from '../ui'
+import { backdropClose, cx } from '../ui'
 
 interface AppleDatePickerProps {
   value: string
@@ -14,6 +14,18 @@ interface AppleDatePickerProps {
   compact?: boolean
   className?: string
   ariaLabel?: string
+  time?: string
+  onTimeChange?: (hhmm: string) => void
+}
+
+function formatTime12h(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(':')
+  const h = Number(hStr)
+  const m = Number(mStr)
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm
+  const period = h >= 12 ? 'pm' : 'am'
+  const h12 = h % 12 || 12
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`
 }
 
 export function AppleDatePicker({
@@ -25,6 +37,8 @@ export function AppleDatePicker({
   compact = false,
   className,
   ariaLabel = 'Date',
+  time,
+  onTimeChange,
 }: AppleDatePickerProps) {
   const [open, setOpen] = useState(false)
   const today = todayISO()
@@ -233,6 +247,21 @@ export function AppleDatePicker({
           )
         })}
       </div>
+
+      {onTimeChange && (
+        <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
+          <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+            {hi ? 'समय' : 'Time'}
+          </span>
+          <input
+            type="time"
+            value={time ?? ''}
+            onChange={(e) => onTimeChange(e.target.value)}
+            aria-label={hi ? 'समय' : 'Time'}
+            className="h-9 rounded-lg border border-black/[0.08] bg-neutral-50 px-2.5 text-sm font-semibold tabular-numbers text-neutral-900 outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-white"
+          />
+        </div>
+      )}
     </div>
   )
 
@@ -258,6 +287,11 @@ export function AppleDatePicker({
               {badge}
             </span>
           )}
+          {time && !compact && (
+            <span className="shrink-0 tabular-numbers text-xs font-medium text-neutral-500 dark:text-neutral-400">
+              · {formatTime12h(time)}
+            </span>
+          )}
         </span>
         <Calendar className={cx('shrink-0 text-[#007AFF] dark:text-[#0A84FF]', compact ? 'h-3.5 w-3.5' : 'h-4 w-4')} />
       </button>
@@ -267,7 +301,7 @@ export function AppleDatePicker({
           {/* Mobile bottom sheet */}
           <div
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-sm md:hidden"
-            onClick={() => setOpen(false)}
+            {...backdropClose(() => setOpen(false))}
           >
             <div
               className="w-full max-w-md rounded-t-[28px] border-t border-black/[0.08] bg-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:border-white/[0.1] dark:bg-[#1C1C1E]"

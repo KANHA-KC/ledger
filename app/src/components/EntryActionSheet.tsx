@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import type { Txn } from '../db/types'
 import { useData } from '../store'
-import { CatIcon, Money, Btn } from './ui'
+import { CatIcon, Money, Btn, backdropClose } from './ui'
 import { TranslitInput } from './TranslitInput'
 import { formatDate } from '../lib/format'
 
@@ -72,7 +72,7 @@ export function EntryActionSheet({
       aria-modal="true"
       aria-label={t('entries.actionsTitle') || 'Entry Actions'}
       className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
-      onClick={onClose}
+      {...backdropClose(onClose)}
     >
       <div
         className="mx-auto mb-6 w-[94%] max-w-sm rounded-[28px] p-4 shadow-2xl bg-white dark:bg-[#1C1C1E] border border-black/5 dark:border-white/10 animate-in slide-in-from-bottom-8 duration-200"
@@ -289,7 +289,7 @@ export function QuickRenameModal({
       aria-modal="true"
       aria-label={t('entries.renameNote') || 'Rename / Edit Note'}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-150"
-      onClick={onClose}
+      {...backdropClose(onClose)}
     >
       <div
         className="apple-card w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"

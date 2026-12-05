@@ -2,15 +2,17 @@
 
 // Custom entry fields: the editor used in category settings, and the inputs shown in the entry form.
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowUp, Camera, Check, ChevronDown, FileText, Image as ImageIcon, Lock, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Calendar, Camera, Check, ChevronDown, FileText, Image as ImageIcon, IndianRupee, Lock, Plus, Trash2, User, X } from 'lucide-react'
 import { db, uuid } from '../db/db'
 import type { BuiltinField, Category, CustomField, FieldType } from '../db/types'
 import { compressImage } from '../lib/photo'
 import { cx } from './ui'
 import { formatAmountCommas } from '../lib/calc'
 import { TranslitInput } from './TranslitInput'
+import { cachedHindiLabel, toHindiLabel } from '../lib/hindiLabel'
+import { hasDevanagari } from '../lib/translit'
 import { AppleDatePicker } from './apple/AppleDatePicker'
 
 /** Bordered input used by the entry form (matches the form layout: label on top, white box). */
@@ -43,6 +45,59 @@ export const BUILTIN_FIELDS: Record<BuiltinField, { en: string; hi: string; icon
 /** The register's own columns (custom ones, stored in the entry's `extra`). */
 export const isOwnField = (f: CustomField) => !f.builtin
 
+/**
+ * Column name in the app's language. In Hindi mode a name typed in English letters shows its Hindi
+ * name: the saved one, else one worked out now (shown as typed until it arrives, or while offline).
+ */
+export function useColumnLabel(fields: CustomField[], hi: boolean) {
+  const [, setTick] = useState(0)
+  const missing = hi
+    ? fields.filter((f) => !f.builtin && f.label && !f.label_hi && !hasDevanagari(f.label) && !cachedHindiLabel(f.label)).map((f) => f.label)
+    : []
+  const key = missing.join('\n')
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    let tries = 0
+    let timer: ReturnType<typeof setTimeout>
+    const retry = () =>
+      Promise.all(key.split('\n').map(toHindiLabel)).then((got) => {
+        if (!live) return
+        setTick((n) => n + 1)
+        // A lookup failed (throttled or a bad connection): try again a little later.
+        if (got.some((g) => !g) && ++tries < 4) timer = setTimeout(retry, 15000 * tries)
+      })
+    timer = setTimeout(retry, 500) // wait for typing to pause
+    window.addEventListener('online', retry)
+    return () => {
+      live = false
+      clearTimeout(timer)
+      window.removeEventListener('online', retry)
+    }
+  }, [key])
+  return useCallback(
+    (f: CustomField) => {
+      if (f.builtin && (!f.label || f.label === BUILTIN_FIELDS[f.builtin].en || f.label === BUILTIN_FIELDS[f.builtin].hi))
+        return hi ? BUILTIN_FIELDS[f.builtin].hi : BUILTIN_FIELDS[f.builtin].en
+      if (!hi || !f.label || hasDevanagari(f.label)) return f.label
+      return f.label_hi || cachedHindiLabel(f.label) || f.label
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hi, key]
+  )
+}
+
+/** Fill in Hindi names for columns typed in English letters (kept as is when offline). */
+export async function withHindiLabels(fields: CustomField[]): Promise<CustomField[]> {
+  return Promise.all(
+    fields.map(async (f) => {
+      if (f.builtin || !f.label || f.label_hi || hasDevanagari(f.label)) return f
+      const h = await toHindiLabel(f.label)
+      return h ? { ...f, label_hi: h } : f
+    })
+  )
+}
+
 export const hasBuiltin = (fields: CustomField[], key: BuiltinField) => fields.some((f) => f.builtin === key)
 
 /** The register's entry-form fields. */
@@ -64,6 +119,7 @@ export function FieldsEditor({
   onChange: (v: CustomField[]) => void
   hi: boolean
 }) {
+  const autoHindi = useColumnLabel(value, true)
   const set = (i: number, patch: Partial<CustomField>) => onChange(value.map((f, j) => (j === i ? { ...f, ...patch } : f)))
   const move = (i: number, d: -1 | 1) => {
     const j = i + d
@@ -73,18 +129,21 @@ export function FieldsEditor({
     onChange(next)
   }
 
-  const fixed = hi
-    ? [['रकम', '₹'], ['तारीख', '📅'], ['व्यक्ति / पार्टी', '👤'], ['विवरण / नोट', '📝']]
-    : [['Amount', '₹'], ['Date', '📅'], ['Person', '👤'], ['Description / Note', '📝']]
+  const fixed = [
+    { label: hi ? 'रकम' : 'Amount', Icon: IndianRupee },
+    { label: hi ? 'तारीख' : 'Date', Icon: Calendar },
+    { label: hi ? 'व्यक्ति / पार्टी' : 'Person', Icon: User },
+    { label: hi ? 'नोट्स' : 'Notes', Icon: FileText },
+  ]
 
   return (
     <div className="space-y-2.5">
       <div>
         <div className="mb-1.5 text-sm font-semibold text-neutral-900 dark:text-white">{hi ? 'कॉलम' : 'Columns'}</div>
         <div className="flex flex-wrap gap-1.5">
-          {fixed.map(([label, icon]) => (
+          {fixed.map(({ label, Icon }) => (
             <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600 dark:border-white/[0.08] dark:bg-neutral-800 dark:text-neutral-300">
-              <span aria-hidden>{icon}</span>
+              <Icon className="h-3.5 w-3.5 shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden />
               {label}
               <Lock className="h-3 w-3 text-neutral-400" aria-label={hi ? 'हर रजिस्टर में' : 'In every register'} />
             </span>
@@ -104,7 +163,7 @@ export function FieldsEditor({
               className={cx(formBoxCls, 'h-10 flex-1 text-sm')}
               value={f.label}
               placeholder={hi ? 'फ़ील्ड का नाम, जैसे खसरा नं.' : 'Field name, e.g. Khasra no.'}
-              onChange={(e) => set(i, { label: e.target.value })}
+              onChange={(e) => set(i, { label: e.target.value, label_hi: undefined })}
               aria-label={hi ? 'फ़ील्ड का नाम' : 'Field name'}
             />
             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="apple-press rounded-lg p-1.5 text-neutral-500 disabled:opacity-30" aria-label="Move up">
@@ -117,6 +176,19 @@ export function FieldsEditor({
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
+
+          {!f.builtin && f.label.trim() && !hasDevanagari(f.label) && (
+            <label className="mt-2 flex items-center gap-2 pl-7">
+              <span className="shrink-0 text-xs font-semibold text-neutral-500">हिंदी नाम</span>
+              <input
+                className={cx(formBoxCls, 'h-9 flex-1 text-sm')}
+                value={f.label_hi ?? ''}
+                placeholder={autoHindi(f) !== f.label ? autoHindi(f) : hi ? 'अपने आप बनेगा' : 'Filled in automatically'}
+                onChange={(e) => set(i, { label_hi: e.target.value || undefined })}
+                aria-label={hi ? 'हिंदी में कॉलम का नाम' : 'Column name in Hindi'}
+              />
+            </label>
+          )}
 
           <div className="mt-2 flex flex-wrap items-center gap-2 pl-7">
             {f.builtin ? (

@@ -14,25 +14,25 @@ import { ICONS } from '../db/seed'
 import { useData, useToast } from '../store'
 import { hasDevanagari, toDevanagari, toRoman } from '../lib/translit'
 import { Btn, CatIcon, Chip, Confirm, Sheet } from '../components/ui'
-import { FieldsEditor, formBoxCls, formLabelCls } from '../components/CustomFields'
+import { FieldsEditor, formBoxCls, formLabelCls, withHindiLabels } from '../components/CustomFields'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
 import { AppIcon } from '../components/AppIcon'
 import { isSystemCategory } from '../components/CategoryNav'
-import { pickInAddDraft } from '../lib/addDraft'
+import { pickInAddDraft, resolveEditToken } from '../lib/addDraft'
 import { useRouter } from 'next/navigation'
 
 export function Categories() {
   const [edit, setEdit] = useState<Category | 'new' | null>(null)
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [sp] = useSearchParams()
   const { categories, nm, business, txns, access } = useData()
   const toast = useToast()
-  const initialDir = sp?.get('dir') === 'out' ? 'out' : 'in'
-  const [dir, setDir] = useState<Direction>(initialDir)
+  const initialDir = sp?.get('dir') === 'in' ? 'in' : sp?.get('dir') === 'out' ? 'out' : 'all'
+  const [dir, setDir] = useState<'all' | Direction>(initialDir)
   const router = useRouter()
   // Opened from the add-entry screen to create a register or change its fields: return there when done.
-  const fromAdd = useRef(sp?.get('from') === 'add' && (sp?.get('add') === '1' || !!sp?.get('edit'))).current
+  const fromAdd = useRef(sp?.get('from') === 'add' && (sp?.get('add') === '1' || !!sp?.get('e') || !!sp?.get('edit'))).current
 
   useEffect(() => {
     const d = sp?.get('dir')
@@ -40,7 +40,7 @@ export function Categories() {
       setDir(d)
     }
     if (sp?.get('add') === '1' && access.isAdmin) setEdit('new') // opened from "Add register" in the menu
-    const editId = sp?.get('edit') // opened from "Add or change fields" in the entry form
+    const editId = resolveEditToken('cat', sp?.get('e') ?? null) ?? sp?.get('edit') // opened from "Add or change fields" in the entry form
     const found = editId ? categories.find((c) => c.id === editId) : undefined
     const target = found && access.canEditFields(found.id) ? found : undefined
     if (target) {
@@ -63,7 +63,7 @@ export function Categories() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [search, setSearch] = useState('')
 
-  const list = categories.filter((c) => c.direction === dir && !isSystemCategory(c))
+  const list = categories.filter((c) => !isSystemCategory(c) && (dir === 'all' || c.direction === dir))
   const query = search.trim().toLowerCase()
   const queryDeva = hasDevanagari(query) ? query : toDevanagari(query).toLowerCase()
 
@@ -168,8 +168,8 @@ export function Categories() {
 
       {/* Controls Bar: Search Bar on Left (like in Entries page) & Segmented Direction Picker on Right */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        {/* Search Bar on the Left (using TranslitInput, identical to Entries page) */}
-        <div className="relative flex-1 min-w-0">
+        {/* Search Bar on the Left */}
+        <div className="relative w-full sm:w-72">
           <TranslitInput
             value={search}
             onChange={setSearch}
@@ -181,12 +181,14 @@ export function Categories() {
         <div className="w-full sm:w-auto sm:shrink-0">
           <AppleSegmentedControl
             size="lg"
+            className="sm:w-auto [&>button]:sm:flex-none [&>button]:sm:px-4"
             value={dir}
             onChange={(d) => {
               setDir(d)
               setSearch('')
             }}
             options={[
+              { value: 'all', label: i18n.language === 'hi' ? 'सभी' : 'All' },
               { value: 'in', label: `↓ ${t('cat.in') || 'Money In'}` },
               { value: 'out', label: `↑ ${t('cat.out') || 'Money Out'}` },
             ]}
@@ -194,123 +196,148 @@ export function Categories() {
         </div>
       </div>
 
-      {/* Grouped Inset Category List */}
-      <div className="apple-card overflow-hidden">
-        <div className="divide-y divide-black/[0.04] dark:divide-white/[0.06]">
-          {displayItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 dark:bg-[#2C2C2E] text-neutral-400 mb-3">
-                <Search className="h-6 w-6 stroke-[1.75]" />
-              </div>
-              <h3 className="apple-headline text-neutral-800 dark:text-neutral-200">
-                {t('cat.noResults') || 'No registers found'}
-              </h3>
-              <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                {search ? `No category matching "${search}" in ${dir === 'in' ? 'Money In' : 'Money Out'}` : 'No registers in this section yet'}
-              </p>
-              {!search && access.isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setEdit('new')}
-                  className="apple-press mt-3 rounded-lg bg-[#007AFF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0066D6]"
-                >
-                  + {t('cat.new')}
-                </button>
-              )}
-              {search && (() => {
-                const otherDir = dir === 'in' ? 'out' : 'in'
-                const otherMatches = categories.filter(
-                  (c) =>
-                    c.direction === otherDir &&
-                    ((c.name_en || '').toLowerCase().includes(query) ||
-                      (c.name_hi || '').toLowerCase().includes(query) ||
-                      (c.name_hi || '').toLowerCase().includes(queryDeva) ||
-                      (nm(c) || '').toLowerCase().includes(query))
-                )
-                return (
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                    {otherMatches.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setDir(otherDir)}
-                        className="apple-press rounded-lg bg-[#007AFF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0066D6]"
-                      >
-                        Switch to {otherDir === 'in' ? (t('cat.in') || 'Money In') : (t('cat.out') || 'Money Out')} ({otherMatches.length})
-                      </button>
-                    )}
+      {/* Register Cards Grid */}
+      {displayItems.length === 0 ? (
+        <div className="apple-card overflow-hidden">
+          <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 dark:bg-[#2C2C2E] text-neutral-400 mb-3">
+              <Search className="h-6 w-6 stroke-[1.75]" />
+            </div>
+            <h3 className="apple-headline text-neutral-800 dark:text-neutral-200">
+              {t('cat.noResults') || 'No registers found'}
+            </h3>
+            <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+              {search
+                ? `No category matching "${search}"${dir === 'all' ? '' : ` in ${dir === 'in' ? 'Money In' : 'Money Out'}`}`
+                : 'No registers in this section yet'}
+            </p>
+            {!search && access.isAdmin && (
+              <button
+                type="button"
+                onClick={() => setEdit('new')}
+                className="apple-press mt-3 rounded-lg bg-[#007AFF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0066D6]"
+              >
+                + {t('cat.new')}
+              </button>
+            )}
+            {search && dir !== 'all' && (() => {
+              const otherDir = dir === 'in' ? 'out' : 'in'
+              const otherMatches = categories.filter(
+                (c) =>
+                  c.direction === otherDir &&
+                  ((c.name_en || '').toLowerCase().includes(query) ||
+                    (c.name_hi || '').toLowerCase().includes(query) ||
+                    (c.name_hi || '').toLowerCase().includes(queryDeva) ||
+                    (nm(c) || '').toLowerCase().includes(query))
+              )
+              return (
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  {otherMatches.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setSearch('')}
-                      className="apple-press rounded-lg border border-black/[0.08] dark:border-white/10 bg-white dark:bg-[#2C2C2E] px-3 py-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50"
+                      onClick={() => setDir(otherDir)}
+                      className="apple-press rounded-lg bg-[#007AFF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0066D6]"
                     >
-                      {t('act.clearSearch') || 'Clear search'}
+                      Switch to {otherDir === 'in' ? (t('cat.in') || 'Money In') : (t('cat.out') || 'Money Out')} ({otherMatches.length})
                     </button>
-                  </div>
-                )
-              })()}
-            </div>
-          ) : (
-            displayItems.map((c) => (
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="apple-press rounded-lg border border-black/[0.08] dark:border-white/10 bg-white dark:bg-[#2C2C2E] px-3 py-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50"
+                  >
+                    {t('act.clearSearch') || 'Clear search'}
+                  </button>
+                </div>
+              )
+            })()}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {displayItems.map((c) => {
+            const isIn = c.direction === 'in'
+            return (
               <div
                 key={c.id}
-                className={`group flex w-full items-center gap-3.5 p-3.5 text-left transition-colors hover:bg-neutral-50/70 dark:hover:bg-[#2C2C2E]/60`}
+                className="apple-card group flex flex-col justify-between gap-2.5 p-3.5 transition-all hover:shadow-md"
               >
                 <Link
                   href={filterHref({ cats: [c.id], dir: c.direction })}
-                  className="apple-press flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                  className="apple-press flex min-w-0 items-center gap-3 text-left"
                 >
                   <CatIcon icon={c.icon} color={c.color} size="md" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-base font-semibold text-neutral-900 group-hover:text-[#007AFF] transition-colors dark:text-white dark:group-hover:text-[#0A84FF]">
-                        {nm(c)}
-                      </span>
+                    <div className="truncate text-[15px] font-semibold text-neutral-900 transition-colors group-hover:text-[#007AFF] dark:text-white dark:group-hover:text-[#0A84FF]">
+                      {nm(c)}
                     </div>
                     <div className="truncate text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                      {c.name_en === nm(c) ? c.name_hi : c.name_en} · {count(c.id)} entries
+                      {c.name_en === nm(c) ? c.name_hi : c.name_en}
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-neutral-300 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all dark:text-neutral-600 dark:group-hover:text-neutral-400 shrink-0" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-neutral-300 opacity-60 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 dark:text-neutral-600 dark:group-hover:text-neutral-400" />
                 </Link>
-                <div className="flex items-center gap-1 shrink-0 ml-2">
-                  {access.canEditFields(c.id) && <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setEdit(c)
-                    }}
-                    className="apple-press flex h-8 w-8 items-center justify-center rounded-full text-[#8E8E93] hover:bg-black/5 hover:text-neutral-900 dark:text-[#A1A1A6] dark:hover:bg-white/10 dark:hover:text-white"
-                    aria-label={t('act.edit') || 'Edit'}
-                    title={t('act.edit') || 'Edit'}
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>}
-                  {access.isAdmin && <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRequestDelete(c)
-                    }}
-                    className="apple-press flex h-8 w-8 items-center justify-center rounded-full text-[#8E8E93] hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:text-[#A1A1A6] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
-                    aria-label={t('act.delete') || 'Delete'}
-                    title={t('cat.delete') || 'Delete'}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>}
+
+                <div className="flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2 dark:border-white/[0.06]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+                        isIn
+                          ? 'bg-green-500/10 text-[#1C7430] dark:text-[#30D158]'
+                          : 'bg-red-500/10 text-[#D70015] dark:text-[#FF453A]'
+                      }`}
+                    >
+                      {isIn ? `↓ ${t('cat.in') || 'Money In'}` : `↑ ${t('cat.out') || 'Money Out'}`}
+                    </span>
+                    <span className="truncate text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+                      {count(c.id)} {i18n.language === 'hi' ? 'एंट्री' : 'entries'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    {access.canEditFields(c.id) && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setEdit(c)
+                        }}
+                        className="apple-press flex h-7 w-7 items-center justify-center rounded-full text-[#8E8E93] hover:bg-black/5 hover:text-neutral-900 dark:text-[#A1A1A6] dark:hover:bg-white/10 dark:hover:text-white"
+                        aria-label={t('act.edit') || 'Edit'}
+                        title={t('act.edit') || 'Edit'}
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {access.isAdmin && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleRequestDelete(c)
+                        }}
+                        className="apple-press flex h-7 w-7 items-center justify-center rounded-full text-[#8E8E93] hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:text-[#A1A1A6] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
+                        aria-label={t('act.delete') || 'Delete'}
+                        title={t('cat.delete') || 'Delete'}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            ))
-          )}
+            )
+          })}
         </div>
-      </div>
+      )}
 
       {edit && (
         <CategoryEditor
           key={edit === 'new' ? 'new' : edit.id}
           fieldsOnly={!access.isAdmin}
           cat={edit === 'new' ? null : edit}
-          dir={dir}
-          siblings={list.filter((c) => edit !== 'new' && c.id !== edit.id)}
+          dir={dir === 'all' ? 'in' : dir}
+          siblings={categories.filter((c) => !isSystemCategory(c) && edit !== 'new' && c.id !== edit.id && c.direction === edit.direction)}
           onClose={() => {
             setEdit(null)
             if (fromAdd) router.back()
@@ -319,6 +346,13 @@ export function Categories() {
           onSave={async (c) => {
             await db.categories.put(c)
             await markDirty('categories', c.businessId, c.id)
+            if (edit !== 'new' && edit && edit.direction !== c.direction) {
+              for (const x of txns) {
+                if (x.categoryId === c.id && !x.deletedAt && x.direction !== c.direction) {
+                  await saveTxn({ ...x, direction: c.direction })
+                }
+              }
+            }
             setEdit(null)
             if (fromAdd) {
               if (edit === 'new') pickInAddDraft(c.id, c.direction)
@@ -513,15 +547,24 @@ function CategoryEditor({
   const [name, setName] = useState(
     cat ? (i18n.language === 'hi' ? cat.name_hi : cat.name_en) : ''
   )
+  const [direction, setDirection] = useState<Direction>(cat?.direction ?? dir)
+  const [pendingDir, setPendingDir] = useState<Direction | null>(null)
   const icon = cat?.icon ?? ICONS[0]
   const color = cat?.color ?? '#007AFF'
   const [fields, setFields] = useState(cat?.fields ?? [])
   const [mergeTo, setMergeTo] = useState<Category | null>(null)
   const [showMerge, setShowMerge] = useState(false)
+  const [saving, setSaving] = useState(false)
 
-  const save = () => {
+  const save = async () => {
     const n = name.trim()
-    if (!n) return
+    if (!n || saving) return
+    setSaving(true)
+    // Hindi names for columns typed in English letters (quick: usually already looked up while typing).
+    const cleaned = fields
+      .map((f) => ({ ...f, label: f.label.trim(), label_hi: f.label_hi?.trim() || undefined, options: f.options?.map((o) => o.trim()).filter(Boolean) }))
+      .filter((f) => f.label || f.builtin)
+    const withHi = await withHindiLabels(cleaned).catch(() => cleaned)
     const roman = hasDevanagari(n) ? toRoman(n).replace(/^./, (c) => c.toUpperCase()) : n
     const deva = hasDevanagari(n) ? n : toDevanagari(n)
     const isHi = i18n.language === 'hi'
@@ -530,7 +573,7 @@ function CategoryEditor({
       id: cat?.id ?? uuid(),
       businessId,
       parentId: null,
-      direction: cat?.direction ?? dir,
+      direction,
       key: cat?.key,
       name_hi: isHi ? n : unchanged ? cat!.name_hi : deva,
       name_en: isHi ? (unchanged ? cat!.name_en : roman) : n,
@@ -539,9 +582,7 @@ function CategoryEditor({
       isDefault: cat?.isDefault ?? false,
       hidden: false,
       special: cat?.special,
-      fields: fields
-        .map((f) => ({ ...f, label: f.label.trim(), options: f.options?.map((o) => o.trim()).filter(Boolean) }))
-        .filter((f) => f.label || f.builtin),
+      fields: withHi,
       sort: cat?.sort ?? sort,
     })
   }
@@ -557,8 +598,8 @@ function CategoryEditor({
           <Btn tone="ghost" onClick={onClose}>
             {t('act.cancel') || 'Cancel'}
           </Btn>
-          <Btn tone="blue" disabled={!name.trim()} onClick={() => save()}>
-            {t('act.save') || 'Save'}
+          <Btn tone="blue" disabled={!name.trim() || saving} onClick={() => save()}>
+            {saving ? (i18n.language === 'hi' ? 'सेव हो रहा…' : 'Saving…') : t('act.save') || 'Save'}
           </Btn>
         </div>
       }
@@ -581,6 +622,44 @@ function CategoryEditor({
                 inputClassName={formBoxCls}
               />
             </div>
+
+            {!cat?.special && (
+              <div>
+                <label className={formLabelCls}>{i18n.language === 'hi' ? 'प्रकार' : 'Type'}</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (direction === 'in') return
+                      if (cat) setPendingDir('in')
+                      else setDirection('in')
+                    }}
+                    className={`apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-bold transition-all ${
+                      direction === 'in'
+                        ? 'border-[#34C759] bg-[#34C759] text-white shadow-sm'
+                        : 'border-black/10 bg-neutral-100/70 text-neutral-600 hover:bg-neutral-100 dark:border-white/10 dark:bg-neutral-800 dark:text-neutral-300'
+                    }`}
+                  >
+                    <span>↓ {t('act.in') || 'Money In'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (direction === 'out') return
+                      if (cat) setPendingDir('out')
+                      else setDirection('out')
+                    }}
+                    className={`apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-bold transition-all ${
+                      direction === 'out'
+                        ? 'border-[#FF3B30] bg-[#FF3B30] text-white shadow-sm'
+                        : 'border-black/10 bg-neutral-100/70 text-neutral-600 hover:bg-neutral-100 dark:border-white/10 dark:bg-neutral-800 dark:text-neutral-300'
+                    }`}
+                  >
+                    <span>↑ {t('act.out') || 'Money Out'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
 
@@ -624,6 +703,22 @@ function CategoryEditor({
             </button>
           </div>
         )}
+
+        <Confirm
+          open={!!pendingDir}
+          icon="⇄"
+          yesTone={pendingDir === 'out' ? 'danger' : 'blue'}
+          text={
+            i18n.language === 'hi'
+              ? `क्या आप वाकई इस रजिस्टर को "${pendingDir === 'in' ? t('act.in') || 'पैसे आए' : t('act.out') || 'पैसे गए'}" में बदलना चाहते हैं? इसकी मौजूदा एंट्रियाँ भी बदल जाएँगी।`
+              : `Are you sure you want to change this register to "${pendingDir === 'in' ? t('act.in') || 'Money In' : t('act.out') || 'Money Out'}"? Existing entries in this register will also be updated.`
+          }
+          onNo={() => setPendingDir(null)}
+          onYes={() => {
+            if (pendingDir) setDirection(pendingDir)
+            setPendingDir(null)
+          }}
+        />
 
         <Confirm
           open={!!mergeTo}

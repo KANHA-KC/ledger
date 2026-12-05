@@ -67,6 +67,8 @@ export type BuiltinField = 'party' | 'note' | 'photo'
 export interface CustomField {
   id: string
   label: string
+  /** Hindi name shown in Hindi mode, when `label` was typed in English letters. Filled in on save. */
+  label_hi?: string
   type: FieldType
   builtin?: BuiltinField
   options?: string[] // select only

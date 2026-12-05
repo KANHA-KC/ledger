@@ -21,12 +21,12 @@ import { PartyPicker, resolveOrCreateParty } from '../components/PartyPicker'
 import { TranslitInput } from '../components/TranslitInput'
 import { CatIcon, Confirm, cx } from '../components/ui'
 import { AppleDatePicker } from '../components/apple/AppleDatePicker'
-import { AttachBox, BUILTIN_FIELDS, FieldInput, formLabelCls, hasBuiltin, isAttachment } from '../components/CustomFields'
+import { AttachBox, BUILTIN_FIELDS, FieldInput, formLabelCls, hasBuiltin, isAttachment, useColumnLabel } from '../components/CustomFields'
 import { money, todayISO, addDaysISO, goBack } from '../lib/format'
 import { evaluateAmountExpr, formatAmountCommas, sanitizeAmountExpr } from '../lib/calc'
 import { touchRecentRegister } from '../lib/recentRegisters'
 import { isSystemCategory } from '../components/CategoryNav'
-import { clearAddDraft, readAddDraft, writeAddDraft } from '../lib/addDraft'
+import { clearAddDraft, editCatHref, readAddDraft, resolveEditToken, writeAddDraft } from '../lib/addDraft'
 
 export function AddEntry() {
   const { t } = useTranslation()
@@ -35,7 +35,7 @@ export function AddEntry() {
   const nav = useNavigate()
   const toast = useToast()
   const { business, categories, accounts, txns, nm, lang, maps, access } = useData()
-  const editId = sp.get('edit')
+  const editId = resolveEditToken('txn', sp.get('e')) ?? sp.get('edit')
   const editing = editId ? txns.find((x) => x.id === editId) : undefined
 
   const urlDir: Direction = params.dir === 'out' ? 'out' : 'in'
@@ -64,6 +64,14 @@ export function AddEntry() {
     }
   }, [partyId, partyText, maps.parties])
   const [date, setDate] = useState(editing?.date ?? draft?.date ?? todayISO())
+  const [time, setTime] = useState(() =>
+    (editing ? new Date(editing.createdAt) : new Date()).toLocaleTimeString('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+  )
   const [photoId, setPhotoId] = useState<string | null>(editing?.photoId ?? null)
   const [extra, setExtra] = useState<Record<string, string>>(editing?.extra ?? draft?.extra ?? {})
   const [saving, setSaving] = useState(false)
@@ -114,6 +122,7 @@ export function AddEntry() {
   const paise = !calc.error && calc.paise > 0 ? calc.paise : 0
   const hi = lang === 'hi'
   const fieldList = useMemo(() => entryColumns(cat, editing, hi), [cat, editing, hi])
+  const colLabel = useColumnLabel(fieldList, hi)
   const setField = (id: string, v: string) => {
     setExtra((x) => ({ ...x, [id]: v }))
     setMissing((m) => {
@@ -208,6 +217,11 @@ export function AddEntry() {
       setErr(hi ? 'सेव नहीं हुआ, फिर कोशिश करें' : 'Could not save, please try again')
       return
     }
+    const parsedTime = time ? new Date(`${date}T${time}:00+05:30`) : null
+    const entryCreatedAt =
+      parsedTime && !Number.isNaN(parsedTime.getTime())
+        ? parsedTime.toISOString()
+        : editing?.createdAt ?? now
     const tx: Txn = {
       id: editing?.id ?? uuid(),
       businessId: business.id,
@@ -221,7 +235,7 @@ export function AddEntry() {
       photoId,
       extra: values,
       createdBy: business.ownerPhone,
-      createdAt: editing?.createdAt ?? now,
+      createdAt: entryCreatedAt,
       updatedAt: now,
       deletedAt: editing?.deletedAt ?? null,
       syncStatus: 'pending',
@@ -280,7 +294,7 @@ export function AddEntry() {
   // Amount is typed right here (supports expressions like 500+200+230 and resolves in-place).
   const amountDisplay = (
     <div
-      className={`rounded-2xl p-4 transition-colors ${
+      className={`flex flex-col justify-between rounded-2xl p-4 transition-colors ${
         dir === 'in' ? 'bg-emerald-500/10 dark:bg-emerald-500/20' : 'bg-rose-500/10 dark:bg-rose-500/20'
       }`}
     >
@@ -429,66 +443,82 @@ export function AddEntry() {
   return (
     <div className="w-full space-y-4 pb-24 md:pb-0">
       {header}
-      {amountDisplay}
 
-      {/* Pick Category Section */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="apple-headline text-neutral-900 dark:text-white">
-            {t('add.pickCategory') || 'Select Register'}
-          </h2>
-          {access.isAdmin && (
-            <button
-              type="button"
-              onClick={() => nav(`/categories?dir=${dir}&from=add`)}
-              className="apple-press text-xs font-semibold text-[#007AFF] hover:underline"
-            >
-              {t('add.moreCategories') || 'Manage'} →
-            </button>
-          )}
-        </div>
+      {/* Top Row: Amount on the left + Choose your register on the right (desktop) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(280px,360px)_1fr] lg:items-stretch">
+        {amountDisplay}
 
-        {!access.isAdmin && cats.length === 0 && (
-          <p className="rounded-xl bg-neutral-100 p-3 text-center text-xs text-neutral-500 dark:bg-neutral-800">
-            {hi ? 'यहाँ कोई रजिस्टर नहीं जिसमें आप एंट्री जोड़ सकें।' : 'No register here that you can add entries to.'}
-          </p>
-        )}
-
-        {/* Category Grid */}
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
-          {cats.map((c) => {
-            const isSelected = catId === c.id
-            return (
+        {/* Pick Category Section */}
+        <div className="flex flex-col justify-between space-y-3 rounded-2xl border border-black/[0.06] bg-white/60 p-4 dark:border-white/[0.08] dark:bg-[#1C1C1E]/60">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="apple-headline text-neutral-900 dark:text-white">
+              {t('add.pickCategory') || 'Select Register'}
+            </h2>
+            {access.isAdmin && (
               <button
-                key={c.id}
                 type="button"
-                onClick={() => {
-                  setCatId(c.id)
-                  setErr('')
-                }}
-                className={`apple-press flex min-h-[100px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border p-3 transition-all ${
-                  isSelected
-                    ? 'border-[#007AFF] bg-white shadow-md ring-2 ring-[#007AFF] dark:border-[#0A84FF] dark:bg-[#2C2C2E] dark:ring-[#0A84FF]'
-                    : 'border-black/[0.05] bg-white/80 hover:bg-white dark:border-white/[0.08] dark:bg-[#1C1C1E]'
-                }`}
+                onClick={() => nav(`/categories?dir=${dir}&from=add`)}
+                className="apple-press text-xs font-semibold text-[#007AFF] hover:underline"
               >
-                <CatIcon icon={c.icon} color={c.color} size="md" />
-                <span className="line-clamp-2 w-full break-words text-center text-xs font-semibold leading-snug text-neutral-800 dark:text-neutral-200">
-                  {nm(c)}
-                </span>
+                {t('add.moreCategories') || 'Manage'} →
               </button>
-            )
-          })}
-          {access.isAdmin && <button
-            type="button"
-            onClick={() => nav(`/categories?dir=${dir}&add=1&from=add`)}
-            className="apple-press flex min-h-[100px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#007AFF]/40 p-3 text-[#007AFF] hover:bg-[#007AFF]/5 dark:text-[#0A84FF]"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#007AFF]/10 dark:bg-[#0A84FF]/15">
-              <Plus className="h-5 w-5 stroke-[2.2]" />
-            </span>
-            <span className="line-clamp-2 w-full text-center text-xs font-semibold leading-snug">{t('cat.new')}</span>
-          </button>}
+            )}
+          </div>
+
+          {!access.isAdmin && cats.length === 0 && (
+            <p className="rounded-xl bg-neutral-100 p-3 text-center text-xs text-neutral-500 dark:bg-neutral-800">
+              {hi ? 'यहाँ कोई रजिस्टर नहीं जिसमें आप एंट्री जोड़ सकें।' : 'No register here that you can add entries to.'}
+            </p>
+          )}
+
+          {/* Category Pills */}
+          <div className="flex flex-wrap gap-2">
+            {cats.map((c) => {
+              const isSelected = catId === c.id
+              const primary = nm(c)
+              const alt = (hi ? c.name_en : c.name_hi)?.trim()
+              const showAlt = Boolean(alt && alt !== primary)
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setCatId(c.id)
+                    setErr('')
+                  }}
+                  className={`apple-press flex max-w-full items-center gap-2.5 rounded-xl border py-1.5 pl-1.5 pr-3 text-left transition-all ${
+                    isSelected
+                      ? 'border-[#007AFF] bg-white shadow-md ring-2 ring-[#007AFF] dark:border-[#0A84FF] dark:bg-[#2C2C2E] dark:ring-[#0A84FF]'
+                      : 'border-black/[0.06] bg-white/90 hover:bg-white dark:border-white/[0.08] dark:bg-[#1C1C1E]'
+                  }`}
+                >
+                  <CatIcon icon={c.icon} color={c.color} size="sm" />
+                  <span className="min-w-0 leading-tight">
+                    <span className="block truncate text-xs font-semibold text-neutral-900 dark:text-white">
+                      {primary}
+                    </span>
+                    {showAlt && (
+                      <span className="block truncate text-[10.5px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
+                        {alt}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+            {access.isAdmin && (
+              <button
+                type="button"
+                onClick={() => nav(`/categories?dir=${dir}&add=1&from=add`)}
+                className="apple-press flex items-center gap-2 rounded-xl border border-dashed border-[#007AFF]/40 py-1.5 pl-1.5 pr-3 text-[#007AFF] hover:bg-[#007AFF]/5 dark:text-[#0A84FF]"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#007AFF]/10 dark:bg-[#0A84FF]/15">
+                  <Plus className="h-4 w-4 stroke-[2.2]" />
+                </span>
+                <span className="text-xs font-semibold whitespace-nowrap">{t('cat.new')}</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -510,6 +540,8 @@ export function AddEntry() {
                 max={todayISO()}
                 lang={lang}
                 ariaLabel={t('add.date') || 'Date'}
+                time={time}
+                onTimeChange={setTime}
                 onChange={setDate}
               />
             </div>
@@ -562,7 +594,7 @@ export function AddEntry() {
           <div className="px-4 pb-4 sm:px-5">
             {access.canEditFields(cat.id) && (
               <Link
-                href={`/categories?edit=${cat.id}&from=add`}
+                href={editCatHref(cat.id, 'add')}
                 className="apple-press inline-flex items-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.07] px-3.5 py-2 text-xs font-semibold text-[#007AFF] transition-colors hover:bg-[#007AFF]/12 dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] dark:hover:bg-[#0A84FF]/20"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
@@ -581,41 +613,41 @@ export function AddEntry() {
 
 
       {editing && (
-        <div className="mt-4">
-          <button
-            type="button"
-            className="apple-press flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-[#FF3B30] hover:bg-rose-50 dark:hover:bg-rose-950/20"
-            onClick={() => setAskDelete(true)}
-          >
-            <Trash2 className="h-4 w-4" />
-            <span>{t('act.delete') || 'Delete Entry'}</span>
-          </button>
-          <Confirm
-            open={askDelete}
-            icon="Trash2"
-            text={t('entries.deleteConfirm') || 'Move this entry to the recycle bin for 30 days?'}
-            onNo={() => setAskDelete(false)}
-            onYes={async () => {
-              await softDelete(editing.id)
-              clearAddDraft()
-              toast({
-                text: t('entries.deleted') || 'Entry moved to bin',
-                tone: 'info',
-                undo: () => undelete(editing.id),
-              })
-              goBack(nav)
-            }}
-          />
-        </div>
+        <Confirm
+          open={askDelete}
+          icon="Trash2"
+          text={t('entries.deleteConfirm') || 'Move this entry to the recycle bin for 30 days?'}
+          onNo={() => setAskDelete(false)}
+          onYes={async () => {
+            await softDelete(editing.id)
+            clearAddDraft()
+            toast({
+              text: t('entries.deleted') || 'Entry moved to bin',
+              tone: 'info',
+              undo: () => undelete(editing.id),
+            })
+            goBack(nav)
+          }}
+        />
       )}
-      {/* Save bar: pinned above the mobile bottom dock in the thumb zone, sticky at bottom on desktop. */}
-      <div className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 rounded-2xl border border-black/[0.08] bg-white/80 px-3.5 py-2.5 shadow-lg backdrop-blur-2xl backdrop-saturate-150 md:sticky md:inset-x-auto md:bottom-0 md:z-20 md:-mx-6 md:mt-4 md:rounded-none md:border-x-0 md:border-b-0 md:border-t md:bg-white/95 md:px-6 md:pb-[max(1rem,env(safe-area-inset-bottom))] md:pt-3 md:shadow-none dark:border-white/[0.1] dark:bg-[#1C1C1E]/80 dark:md:bg-[#1C1C1E]/95">
+      {/* Save bar: pinned above the mobile bottom dock in the thumb zone, transparent & aligned on desktop. */}
+      <div className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 rounded-2xl border border-black/[0.08] bg-white/80 px-3.5 py-2.5 shadow-lg backdrop-blur-2xl backdrop-saturate-150 md:sticky md:inset-x-auto md:bottom-0 md:z-20 md:mt-4 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:pb-[max(1rem,env(safe-area-inset-bottom))] md:pt-2 md:shadow-none md:backdrop-blur-none dark:border-white/[0.1] dark:bg-[#1C1C1E]/80 dark:md:bg-transparent">
         {err && <p className="mb-2 text-sm font-semibold text-[#FF3B30]" role="alert">{err}</p>}
         <div className="flex items-center justify-end gap-3">
+          {editing && (
+            <button
+              type="button"
+              onClick={() => setAskDelete(true)}
+              className="apple-press flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[#FF3B30]/30 bg-white px-4 text-sm font-semibold text-[#FF3B30] hover:bg-[#FF3B30]/10 dark:border-[#FF453A]/30 dark:bg-[#1C1C1E] dark:text-[#FF453A] dark:hover:bg-[#FF453A]/15"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>{t('act.delete') || 'Delete'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={leave}
-            className="apple-press h-12 rounded-xl border border-black/15 px-5 text-base font-semibold text-neutral-800 dark:border-white/15 dark:text-neutral-200"
+            className="apple-press h-12 rounded-xl border border-black/15 px-5 text-base font-semibold text-neutral-800 md:bg-white dark:border-white/15 dark:text-neutral-200 dark:md:bg-[#1C1C1E]"
           >
             {t('act.cancel') || 'Cancel'}
           </button>
@@ -625,8 +657,7 @@ export function AddEntry() {
             disabled={saving}
             aria-disabled={!paise || !cat}
             className={cx(
-              'apple-press flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-6 text-base font-bold text-white shadow-lg transition-opacity sm:flex-none',
-              dir === 'in' ? 'bg-[#34C759] shadow-[#34C759]/25 hover:bg-[#30B752]' : 'bg-[#FF3B30] shadow-[#FF3B30]/25 hover:bg-[#E0352A]',
+              'apple-press flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#007AFF] px-6 text-base font-bold text-white shadow-lg shadow-[#007AFF]/25 transition-opacity hover:bg-[#0066E6] sm:flex-none dark:bg-[#0A84FF] dark:hover:bg-[#0071E3]',
               (!paise || !cat || saving) && 'opacity-60 shadow-none'
             )}
           >
@@ -648,11 +679,6 @@ export function AddEntry() {
       </div>
     </div>
   )
-}
-
-/** Label of a column (standard columns fall back to their default name). */
-function colLabel(f: CustomField, hi = false) {
-  return f.label || (f.builtin ? (hi ? BUILTIN_FIELDS[f.builtin].hi : BUILTIN_FIELDS[f.builtin].en) : '')
 }
 
 /**

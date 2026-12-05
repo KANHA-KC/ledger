@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, X } from 'lucide-react'
 import { goBack, money } from '../lib/format'
@@ -188,6 +188,24 @@ export function Btn({
 }
 
 /** Apple bottom sheet on mobile, modal on desktop. */
+/**
+ * Props for a popup's dimmed background: close only when the press both starts and ends on it.
+ * A plain onClick also fires when you drag-select text inside the popup and let go outside it,
+ * which closed the popup mid-edit.
+ */
+export function backdropClose(close: () => void) {
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      e.currentTarget.dataset.downOnBackdrop = e.target === e.currentTarget ? '1' : ''
+    },
+    onClick: (e: MouseEvent<HTMLElement>) => {
+      const startedHere = e.currentTarget.dataset.downOnBackdrop === '1'
+      e.currentTarget.dataset.downOnBackdrop = ''
+      if (startedHere && e.target === e.currentTarget) close()
+    },
+  }
+}
+
 export function Sheet({
   open,
   onClose,
@@ -216,7 +234,7 @@ export function Sheet({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm transition-opacity md:items-center"
-      onClick={onClose}
+      {...backdropClose(onClose)}
     >
       <div
         role="dialog"
@@ -274,7 +292,7 @@ export function Confirm({
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
-      onClick={onNo}
+      {...backdropClose(onNo)}
     >
       <div
         className="apple-card w-full max-w-sm rounded-[28px] p-6 text-center shadow-2xl dark:bg-[#1C1C1E] border border-black/5 dark:border-white/10"

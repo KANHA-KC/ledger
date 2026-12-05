@@ -8,6 +8,7 @@ import { useData } from '../store'
 import { CatIcon, Money } from './ui'
 import { formatDate } from '../lib/format'
 import { useNavigate } from '../lib/navigation'
+import { editTxnHref } from '../lib/addDraft'
 
 export interface EntryRowProps {
   t: Txn
@@ -141,7 +142,7 @@ export function EntryRow({
     }
 
     if (!access.canEdit(x.categoryId)) return // view-only register
-    navigate(`/add/${x.direction}?edit=${x.id}`)
+    navigate(editTxnHref(x))
   }
 
   const handleContextMenu = (e: React.MouseEvent) => {

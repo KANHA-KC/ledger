@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Phone, MessageCircle, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { useData } from '../store'
 import { formatDate, money } from '../lib/format'
+import { editTxnHref } from '../lib/addDraft'
 import { CatIcon, Empty, Money } from '../components/ui'
 
 function reminderLink(phone: string, text: string) {
@@ -177,7 +178,7 @@ export function PartyDetail() {
                 <button
                   key={x.id}
                   type="button"
-                  onClick={() => nav(`/add/${x.direction}?edit=${x.id}`)}
+                  onClick={() => nav(editTxnHref(x))}
                   className="apple-press flex w-full items-center gap-3.5 p-3.5 text-left transition-colors hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40"
                 >
                   <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="md" />
