@@ -727,12 +727,9 @@ export function Entries() {
 
                       {/* Category */}
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <CatIcon icon={c?.icon ?? 'Tag'} color={c?.color ?? '#007AFF'} size="sm" />
-                          <span className="font-semibold text-neutral-900 dark:text-white truncate max-w-[160px]">
-                            {title}
-                          </span>
-                        </div>
+                        <span className="block font-semibold text-neutral-900 dark:text-white truncate max-w-[160px]">
+                          {title}
+                        </span>
                       </td>
 
                       {/* Person */}

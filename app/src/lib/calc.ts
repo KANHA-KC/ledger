@@ -23,6 +23,20 @@ function normalizeRaw(raw: string): string {
     .replace(/[\s,]+/g, '')
 }
 
+/** Format numeric operands in an amount string with Indian-style commas (e.g. 40002 -> 40,002). */
+export function formatAmountCommas(expr: string): string {
+  if (!expr) return ''
+  return expr.replace(/\d+(?:\.\d*)?/g, (num) => {
+    const dot = num.indexOf('.')
+    const intPart = dot === -1 ? num : num.slice(0, dot)
+    const decPart = dot === -1 ? '' : num.slice(dot)
+    if (intPart.length <= 3) return intPart + decPart
+    const last3 = intPart.slice(-3)
+    const rest = intPart.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',')
+    return `${rest},${last3}${decPart}`
+  })
+}
+
 /**
  * Sanitize an arithmetic amount expression while typing:
  * - Allows positive operands with decimals and operators (+, -, *, /).

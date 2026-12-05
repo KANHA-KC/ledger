@@ -9,6 +9,7 @@ import { db, uuid } from '../db/db'
 import type { BuiltinField, Category, CustomField, FieldType } from '../db/types'
 import { compressImage } from '../lib/photo'
 import { cx } from './ui'
+import { formatAmountCommas } from '../lib/calc'
 import { TranslitInput } from './TranslitInput'
 import { AppleDatePicker } from './apple/AppleDatePicker'
 
@@ -22,10 +23,13 @@ export const TYPE_LABELS: Record<FieldType, { en: string; hi: string }> = {
   text: { en: 'Text', hi: 'लिखावट' },
   number: { en: 'Number', hi: 'संख्या' },
   date: { en: 'Date', hi: 'तारीख' },
+  money: { en: 'Money (INR)', hi: 'रुपये (INR)' },
   select: { en: 'Dropdown', hi: 'विकल्प सूची' },
   photo: { en: 'Photo', hi: 'फ़ोटो' },
   file: { en: 'PDF / Document', hi: 'PDF / दस्तावेज़' },
 }
+
+const PICKABLE_TYPES: FieldType[] = ['text', 'number', 'date', 'money', 'photo', 'file']
 
 export const isAttachment = (f: CustomField) => f.type === 'photo' || f.type === 'file'
 
@@ -69,7 +73,9 @@ export function FieldsEditor({
     onChange(next)
   }
 
-  const fixed = hi ? [['रकम', '₹'], ['तारीख', '📅']] : [['Amount', '₹'], ['Date', '📅']]
+  const fixed = hi
+    ? [['रकम', '₹'], ['तारीख', '📅'], ['व्यक्ति / पार्टी', '👤'], ['विवरण / नोट', '📝']]
+    : [['Amount', '₹'], ['Date', '📅'], ['Person', '👤'], ['Description / Note', '📝']]
 
   return (
     <div className="space-y-2.5">
@@ -86,8 +92,8 @@ export function FieldsEditor({
         </div>
         <p className="mt-1.5 text-xs text-neutral-500">
           {hi
-            ? 'हर एंट्री में रकम और तारीख होती है। बाकी कॉलम आप नीचे चुनें।'
-            : 'Every entry has an amount and a date. Pick any other columns below.'}
+            ? 'हर एंट्री में ये कॉलम होते हैं। नीचे अपने और कॉलम जोड़ें।'
+            : 'Every entry has these columns. Add your own columns below.'}
         </p>
       </div>
       {value.map((f, i) => (
@@ -212,7 +218,7 @@ function TypeSelect({
           role="listbox"
           className="absolute left-0 top-full z-30 mt-1.5 min-w-[184px] overflow-hidden rounded-xl border border-black/[0.08] bg-white p-1 shadow-xl dark:border-white/[0.1] dark:bg-[#2C2C2E]"
         >
-          {(Object.keys(TYPE_LABELS) as FieldType[]).map((k) => {
+          {PICKABLE_TYPES.map((k) => {
             const active = k === value
             return (
               <button
@@ -272,6 +278,27 @@ export function FieldInput({
   }
   if (field.type === 'date') {
     return <AppleDatePicker value={value} onChange={onChange} ariaLabel={field.label} />
+  }
+  if (field.type === 'money') {
+    return (
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-semibold text-neutral-500 dark:text-neutral-400">
+          ₹
+        </span>
+        <input
+          className={cx(formBoxCls, 'pl-8 tabular-numbers')}
+          type="text"
+          inputMode="decimal"
+          value={formatAmountCommas(value)}
+          placeholder={field.placeholder || '0'}
+          onChange={(e) => {
+            const raw = e.target.value.replace(/,/g, '').replace(/[^\d.]/g, '')
+            const parts = raw.split('.')
+            onChange(parts.length > 1 ? `${parts[0]}.${parts.slice(1).join('')}` : raw)
+          }}
+        />
+      </div>
+    )
   }
   return (
     <input

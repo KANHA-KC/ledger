@@ -5,23 +5,27 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDown, ArrowUp, Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { ArrowDown, ArrowUp, FileSpreadsheet, Printer } from 'lucide-react'
 import { useData } from '../store'
 import { useNavigate, useParams } from '../lib/navigation'
 import { touchRecentRegister } from '../lib/recentRegisters'
 import { formatDate, money, periodRange, type PeriodKey } from '../lib/format'
-import { CatIcon, Empty, cx, inputCls } from '../components/ui'
+import { CatIcon, Empty, cx } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import type { Txn } from '../db/types'
 import { fieldsFor, hasBuiltin, isAttachment, isOwnField } from '../components/CustomFields'
 import { TranslitInput } from '../components/TranslitInput'
 import { matches } from '../lib/translit'
+import { downloadEntriesCSV, printEntries } from './reportUtils'
 
 type SortKey = 'date' | 'amount'
 
 export function CategoryDetail() {
   const { id } = useParams<{ id: string }>()
-  const { maps, live, nm, lang, access } = useData()
+  const { t } = useTranslation()
+  const data = useData()
+  const { maps, live, nm, lang, access } = data
   const navigate = useNavigate()
   const [period, setPeriod] = useState<PeriodKey>('toDate')
   const [q, setQ] = useState('')
@@ -69,9 +73,9 @@ export function CategoryDetail() {
   const isIn = cat.direction === 'in'
   const tone = isIn ? 'text-[#1C7430] dark:text-[#30D158]' : 'text-[#D70015] dark:text-[#FF453A]'
 
-  // Only the columns this register has: Date and Amount always, the rest from its settings.
-  const showParty = hasBuiltin(fields, 'party')
-  const showNote = hasBuiltin(fields, 'note')
+  // Date, Amount, Person and Description/Note are default for all registers; custom columns come from settings.
+  const showParty = true
+  const showNote = true
   const showPhoto = hasBuiltin(fields, 'photo')
   const showFiles = fileFields.length > 0 || showPhoto
   const label = (k: 'party' | 'note', fallback: string) => fields.find((f) => f.builtin === k)?.label || fallback
@@ -96,55 +100,81 @@ export function CategoryDetail() {
     </button>
   )
 
+  const summaryText = `${nm(cat)} · ${rows.length} ${hi ? 'एंट्री' : rows.length === 1 ? 'entry' : 'entries'} · ${money(total)}`
+
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      {/* Title */}
-      <div className="flex items-center gap-3">
-        <CatIcon icon={cat.icon} size="lg" />
-        <div className="min-w-0 flex-1">
-          <h1 className="apple-title-2 truncate text-neutral-900 dark:text-white">{nm(cat)}</h1>
-          <p className="text-xs text-neutral-500">{isIn ? (hi ? 'आवक' : 'Money In') : hi ? 'जावक' : 'Money Out'}</p>
+    <div className="space-y-4 pb-20">
+      {/* Top Header Actions */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <CatIcon icon={cat.icon} color={cat.color} size="lg" />
+          <div className="min-w-0">
+            <h1 className="apple-large-title truncate text-neutral-900 dark:text-white">{nm(cat)}</h1>
+            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+              {isIn ? (hi ? 'आवक' : 'Money In') : hi ? 'जावक' : 'Money Out'}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              downloadEntriesCSV(
+                rows,
+                data,
+                t,
+                `registerbook-${nm(cat).toLowerCase().replace(/[^a-z0-9]+/gi, '-') || 'register'}`
+              )
+            }
+            className="apple-press flex h-9 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 text-xs font-semibold text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-white"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-[#34C759]" />
+            <span>{t('reports.excel') || 'Excel'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => printEntries(rows, data, t, summaryText)}
+            className="apple-press flex h-9 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 text-xs font-semibold text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-white"
+          >
+            <Printer className="h-3.5 w-3.5 text-[#007AFF]" />
+            <span>{t('reports.pdf') || 'PDF'}</span>
+          </button>
         </div>
       </div>
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="apple-card p-4">
-          <div className="text-xs font-medium text-neutral-500">{hi ? 'कुल रकम' : 'Total'}</div>
-          <div className={cx('tabular-numbers text-2xl font-bold tracking-tight', tone)}>{money(total)}</div>
-        </div>
-        <div className="apple-card p-4">
-          <div className="text-xs font-medium text-neutral-500">{hi ? 'एंट्री' : 'Entries'}</div>
-          <div className="tabular-numbers text-2xl font-bold tracking-tight text-neutral-900 dark:text-white">{rows.length}</div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-center">
-        <AppleSegmentedControl
-          size="sm"
-          className="md:w-[420px]"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: 'toDate', label: hi ? 'सब' : 'All' },
-            { value: 'today', label: hi ? 'आज' : 'Today' },
-            { value: 'week', label: hi ? 'हफ़्ता' : 'Week' },
-            { value: 'month', label: hi ? 'महीना' : 'Month' },
-            { value: 'lastMonth', label: hi ? 'पिछला' : 'Last mo.' },
-          ]}
-        />
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+      {/* Search & Period Toolbar */}
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0 flex-1 md:max-w-sm lg:max-w-md">
           <TranslitInput
-            compact
-            inputClassName={cx(inputCls, 'h-9 pl-9 text-sm')}
             value={q}
             onChange={setQ}
             placeholder={hi ? 'पार्टी, विवरण या रकम खोजें' : 'Search party, note or amount'}
             ariaLabel={hi ? 'खोजें' : 'Search'}
           />
         </div>
+        <div className="md:shrink-0">
+          <AppleSegmentedControl
+            size="sm"
+            className="w-full md:w-[380px]"
+            value={period}
+            onChange={setPeriod}
+            options={[
+              { value: 'toDate', label: hi ? 'सब' : 'All' },
+              { value: 'today', label: hi ? 'आज' : 'Today' },
+              { value: 'week', label: hi ? 'हफ़्ता' : 'Week' },
+              { value: 'month', label: hi ? 'महीना' : 'Month' },
+              { value: 'lastMonth', label: hi ? 'पिछला' : 'Last mo.' },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Compact Summary Bar */}
+      <div className="apple-card flex flex-wrap items-center justify-between gap-2 p-3.5">
+        <span className={cx('tabular-numbers text-sm font-bold', tone)}>{money(total)}</span>
+        <span className="tabular-numbers text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
+          {rows.length} {hi ? 'एंट्री' : rows.length === 1 ? 'entry' : 'entries'}
+        </span>
       </div>
 
       {/* Table */}
@@ -182,9 +212,27 @@ export function CategoryDetail() {
                   >
                     <td className="whitespace-nowrap px-3 py-2.5 text-neutral-600 sm:px-4 dark:text-neutral-300">{formatDate(t.date, lang)}</td>
                     {showParty && <td className="px-3 py-2.5 font-medium text-neutral-900 dark:text-white">{partyOf(t) || '—'}</td>}
-                    {textFields.map((f) => (
-                      <td key={f.id} className="whitespace-nowrap px-3 py-2.5 text-neutral-700 dark:text-neutral-200">{t.extra?.[f.id] || '—'}</td>
-                    ))}
+                    {textFields.map((f) => {
+                      const raw = t.extra?.[f.id]
+                      const display =
+                        f.type === 'money' && raw
+                          ? (() => {
+                              const n = Number(raw)
+                              return Number.isFinite(n) ? `₹${n.toLocaleString('en-IN')}` : `₹${raw}`
+                            })()
+                          : raw || '—'
+                      return (
+                        <td
+                          key={f.id}
+                          className={cx(
+                            'whitespace-nowrap px-3 py-2.5 text-neutral-700 dark:text-neutral-200',
+                            f.type === 'money' && 'tabular-numbers font-medium'
+                          )}
+                        >
+                          {display}
+                        </td>
+                      )
+                    })}
                     {showNote && (
                       <td className="max-w-[110px] truncate px-3 sm:max-w-[240px] py-2.5 text-neutral-600 dark:text-neutral-300" title={t.note}>
                         {t.note || '—'}

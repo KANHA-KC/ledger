@@ -23,7 +23,7 @@ import { CatIcon, Confirm, cx } from '../components/ui'
 import { AppleDatePicker } from '../components/apple/AppleDatePicker'
 import { AttachBox, BUILTIN_FIELDS, FieldInput, formLabelCls, hasBuiltin, isAttachment } from '../components/CustomFields'
 import { money, todayISO, addDaysISO, goBack } from '../lib/format'
-import { evaluateAmountExpr, sanitizeAmountExpr } from '../lib/calc'
+import { evaluateAmountExpr, formatAmountCommas, sanitizeAmountExpr } from '../lib/calc'
 import { touchRecentRegister } from '../lib/recentRegisters'
 import { isSystemCategory } from '../components/CategoryNav'
 import { clearAddDraft, readAddDraft, writeAddDraft } from '../lib/addDraft'
@@ -306,7 +306,7 @@ export function AddEntry() {
             autoFocus={!editing && !amount}
             inputMode="decimal"
             enterKeyHint={hasExpr ? 'done' : cat ? 'done' : 'next'}
-            value={amount}
+            value={formatAmountCommas(amount)}
             placeholder="0"
             onChange={(e) => {
               const rawVal = e.target.value
@@ -656,21 +656,21 @@ function colLabel(f: CustomField, hi = false) {
 }
 
 /**
- * Columns the entry form shows: the register's own list, in its order. Person / Note / Bill photo
- * only when the register has them — plus Person for udhaar registers (it is the udhaar), and any
- * of the three an old entry already holds, so nothing saved is hidden.
+ * Columns the entry form shows: Date (always), Person & Description/Note (default for all registers),
+ * the register's own custom columns, plus Bill photo if an edited entry already has one.
  */
 function entryColumns(cat: Category | undefined, editing: Txn | undefined, hi: boolean): CustomField[] {
   if (!cat) return []
   const list = [...(cat.fields ?? [])]
-  const add = (k: BuiltinField, front = false) => {
+  const ensure = (k: BuiltinField, index: number) => {
     if (hasBuiltin(list, k)) return
     const f: CustomField = { id: `_${k}`, label: hi ? BUILTIN_FIELDS[k].hi : BUILTIN_FIELDS[k].en, type: BUILTIN_FIELDS[k].type, builtin: k }
-    if (front) list.unshift(f)
-    else list.push(f)
+    list.splice(Math.min(index, list.length), 0, f)
   }
-  if (isSystemCategory(cat) || editing?.partyId) add('party', true)
-  if (editing?.note) add('note')
-  if (editing?.photoId) add('photo')
+  ensure('party', 0)
+  ensure('note', 1)
+  if (editing?.photoId && !hasBuiltin(list, 'photo')) {
+    list.push({ id: '_photo', label: hi ? BUILTIN_FIELDS.photo.hi : BUILTIN_FIELDS.photo.en, type: 'photo', builtin: 'photo' })
+  }
   return list
 }
