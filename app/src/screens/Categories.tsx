@@ -13,8 +13,8 @@ import type { Category, Direction } from '../db/types'
 import { ICONS } from '../db/seed'
 import { useData, useToast } from '../store'
 import { hasDevanagari, toDevanagari, toRoman } from '../lib/translit'
-import { Btn, CatIcon, Chip, Confirm, Field, Sheet } from '../components/ui'
-import { FieldsEditor } from '../components/CustomFields'
+import { Btn, CatIcon, Chip, Confirm, Sheet } from '../components/ui'
+import { FieldsEditor, formBoxCls, formLabelCls } from '../components/CustomFields'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
 import { AppIcon } from '../components/AppIcon'
@@ -42,7 +42,7 @@ export function Categories() {
     if (sp?.get('add') === '1' && access.isAdmin) setEdit('new') // opened from "Add register" in the menu
     const editId = sp?.get('edit') // opened from "Add or change fields" in the entry form
     const found = editId ? categories.find((c) => c.id === editId) : undefined
-    const target = found && access.canEditFields(found.parentId ?? found.id) ? found : undefined
+    const target = found && access.canEditFields(found.id) ? found : undefined
     if (target) {
       setDir(target.direction)
       setEdit(target)
@@ -81,13 +81,7 @@ export function Categories() {
       })
     : list
 
-  const parents = query
-    ? filteredList
-    : filteredList.filter((c) => !c.parentId)
-
-  const displayItems = query
-    ? filteredList
-    : parents.flatMap((p) => [p, ...list.filter((k) => k.parentId === p.id)])
+  const displayItems = filteredList
 
   const count = (id: string) => txns.filter((x) => x.categoryId === id && !x.deletedAt).length
 
@@ -106,10 +100,6 @@ export function Categories() {
     const cat = deleteTarget
     setDeleteTarget(null)
     try {
-      await db.categories
-        .where('parentId')
-        .equals(cat.id)
-        .modify({ parentId: null })
       await softDeleteCategory(cat.id)
       toast({
         text: t('cat.movedToBin') || `"${nm(cat)}" moved to Recycle Bin`,
@@ -132,10 +122,6 @@ export function Categories() {
       for (const x of affected) {
         await saveTxn({ ...x, categoryId: to.id })
       }
-      await db.categories
-        .where('parentId')
-        .equals(from.id)
-        .modify({ parentId: to.parentId ?? to.id })
       await softDeleteCategory(from.id)
       setSwitchSheetCat(null)
       setSelectedSwitchCat(null)
@@ -267,9 +253,7 @@ export function Categories() {
             displayItems.map((c) => (
               <div
                 key={c.id}
-                className={`group flex w-full items-center gap-3.5 p-3.5 text-left transition-colors hover:bg-neutral-50/70 dark:hover:bg-[#2C2C2E]/60 ${
-                  c.parentId ? 'pl-10' : ''
-                }`}
+                className={`group flex w-full items-center gap-3.5 p-3.5 text-left transition-colors hover:bg-neutral-50/70 dark:hover:bg-[#2C2C2E]/60`}
               >
                 <Link
                   href={filterHref({ cats: [c.id], dir: c.direction })}
@@ -289,7 +273,7 @@ export function Categories() {
                   <ChevronRight className="h-4 w-4 text-neutral-300 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all dark:text-neutral-600 dark:group-hover:text-neutral-400 shrink-0" />
                 </Link>
                 <div className="flex items-center gap-1 shrink-0 ml-2">
-                  {access.canEditFields(c.parentId ?? c.id) && <button
+                  {access.canEditFields(c.id) && <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
@@ -326,7 +310,6 @@ export function Categories() {
           fieldsOnly={!access.isAdmin}
           cat={edit === 'new' ? null : edit}
           dir={dir}
-          parents={parents.filter((p) => edit === 'new' || p.id !== edit.id)}
           siblings={list.filter((c) => edit !== 'new' && c.id !== edit.id)}
           onClose={() => {
             setEdit(null)
@@ -345,11 +328,6 @@ export function Categories() {
           onMerge={async (from, to) => {
             const affected = txns.filter((x) => x.categoryId === from.id && !x.deletedAt)
             for (const x of affected) await saveTxn({ ...x, categoryId: to.id })
-            const children = await db.categories.where('parentId').equals(from.id).toArray()
-            for (const ch of children) {
-              await db.categories.update(ch.id, { parentId: to.parentId ?? to.id })
-              await markDirty('categories', ch.businessId, ch.id)
-            }
             await softDeleteCategory(from.id)
             setEdit(null)
             toast({
@@ -509,7 +487,6 @@ export function Categories() {
 function CategoryEditor({
   cat,
   dir,
-  parents,
   siblings,
   onClose,
   onDelete,
@@ -523,7 +500,6 @@ function CategoryEditor({
   fieldsOnly?: boolean
   cat: Category | null
   dir: Direction
-  parents: Category[]
   siblings: Category[]
   onClose: () => void
   onDelete?: (c: Category) => void
@@ -537,9 +513,8 @@ function CategoryEditor({
   const [name, setName] = useState(
     cat ? (i18n.language === 'hi' ? cat.name_hi : cat.name_en) : ''
   )
-  const [icon, setIcon] = useState(cat?.icon ?? ICONS[0])
+  const icon = cat?.icon ?? ICONS[0]
   const color = cat?.color ?? '#007AFF'
-  const [parentId, setParentId] = useState<string | null>(cat?.parentId ?? null)
   const [fields, setFields] = useState(cat?.fields ?? [])
   const [mergeTo, setMergeTo] = useState<Category | null>(null)
   const [showMerge, setShowMerge] = useState(false)
@@ -554,7 +529,7 @@ function CategoryEditor({
     onSave({
       id: cat?.id ?? uuid(),
       businessId,
-      parentId,
+      parentId: null,
       direction: cat?.direction ?? dir,
       key: cat?.key,
       name_hi: isHi ? n : unchanged ? cat!.name_hi : deva,
@@ -566,7 +541,7 @@ function CategoryEditor({
       special: cat?.special,
       fields: fields
         .map((f) => ({ ...f, label: f.label.trim(), options: f.options?.map((o) => o.trim()).filter(Boolean) }))
-        .filter((f) => f.label),
+        .filter((f) => f.label || f.builtin),
       sort: cat?.sort ?? sort,
     })
   }
@@ -589,70 +564,27 @@ function CategoryEditor({
       }
     >
       <div className="space-y-4">
-        <div className="flex justify-center py-2">
-          <CatIcon icon={icon} color={color} size="lg" />
-        </div>
-
         {fieldsOnly ? (
           <p className="rounded-xl bg-neutral-100 p-3 text-center text-xs text-neutral-500 dark:bg-neutral-800">
             {i18n.language === 'hi'
               ? 'आप इस रजिस्टर के एडिटर हैं: आप इसके फ़ील्ड बदल सकते हैं। नाम, आइकन और हटाना सिर्फ़ एडमिन के लिए है।'
               : 'You are an Editor of this register: you can change its fields. Name, icon and deleting are for admins.'}
           </p>
-        ) : (<>
-        <Field label={t('cat.name') || 'Register Name'}>
-          <TranslitInput value={name} onChange={setName} autoFocus={!cat} />
-        </Field>
-
-        <Field label={t('cat.icon') || 'Choose Icon'}>
-          <div className="grid grid-cols-8 gap-1.5 max-h-36 overflow-y-auto rounded-xl border border-black/[0.06] bg-neutral-50 p-2 dark:border-white/[0.08] dark:bg-neutral-800">
-            {ICONS.map((ic) => (
-              <button
-                key={ic}
-                type="button"
-                onClick={() => setIcon(ic)}
-                className={`apple-press flex h-9 w-9 items-center justify-center rounded-lg text-lg transition-all ${
-                  icon === ic
-                    ? 'bg-[#007AFF] text-white shadow-sm ring-2 ring-[#007AFF]'
-                    : 'hover:bg-neutral-200/60 dark:hover:bg-neutral-700'
-                }`}
-              >
-                <AppIcon name={ic} className="h-4 w-4" />
-              </button>
-            ))}
-          </div>
-        </Field>
-
-        <Field label={t('cat.parent') || 'Parent Register (Optional)'}>
-          <div className="flex flex-wrap gap-1.5">
-            <Chip active={!parentId} onClick={() => setParentId(null)}>
-              {t('cat.none') || 'None (Main Register)'}
-            </Chip>
-            {parents.map((p) => (
-              <Chip
-                key={p.id}
-                active={parentId === p.id}
-                color={p.color}
-                onClick={() => setParentId(p.id)}
-              >
-                <AppIcon name={p.icon} className="h-3.5 w-3.5 shrink-0" /> {nm(p)}
-              </Chip>
-            ))}
-          </div>
-        </Field>
-        </>)}
-
-        <div id="entry-fields" className="border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
-          <div className="mb-2">
-            <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-              {i18n.language === 'hi' ? 'एंट्री फ़ॉर्म के फ़ील्ड' : 'Entry form fields'}
+        ) : (
+          <>
+            <div>
+              <label className={formLabelCls}>{t('cat.name') || 'Register Name'}</label>
+              <TranslitInput
+                value={name}
+                onChange={setName}
+                autoFocus={!cat}
+                inputClassName={formBoxCls}
+              />
             </div>
-            <p className="text-xs text-neutral-500">
-              {i18n.language === 'hi'
-                ? 'हर एंट्री में ये फ़ील्ड भी पूछे जाएँगे और रजिस्टर की टेबल में कॉलम बनेंगे। उप-रजिस्टरों में भी दिखेंगे।'
-                : 'Every entry in this register also asks for these, and they become columns in its table. Sub-registers get them too.'}
-            </p>
-          </div>
+          </>
+        )}
+
+        <div id="entry-fields">
           <FieldsEditor value={fields} onChange={setFields} hi={i18n.language === 'hi'} />
         </div>
 

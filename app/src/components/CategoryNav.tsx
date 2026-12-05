@@ -1,7 +1,6 @@
 'use client'
 
-// Every category the shop has, as a menu: Money In / Money Out groups, sub-categories indented
-// under their parent. Each item links to /category/<id>, which shows that category's entries as a table.
+// Every category the shop has, as a menu: Money In / Money Out groups. Each item links to /category/<id>, which shows that category's entries as a table.
 
 import { useMemo } from 'react'
 import { Plus } from 'lucide-react'
@@ -41,24 +40,16 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
 
   const groups = useMemo(() => {
     const visible = categories.filter((c) => !isHiddenInMenu(c))
-    const ids = new Set(visible.map((c) => c.id))
-    const children = new Map<string, Category[]>()
-    for (const c of visible) {
-      if (c.parentId && ids.has(c.parentId)) children.set(c.parentId, [...(children.get(c.parentId) ?? []), c])
-    }
-    const roots = visible.filter((c) => !c.parentId || !ids.has(c.parentId))
-    const tree = (dir: 'in' | 'out') =>
-      roots.filter((c) => c.direction === dir).map((c) => ({ cat: c, kids: children.get(c.id) ?? [] }))
+    const tree = (dir: 'in' | 'out') => visible.filter((c) => c.direction === dir).map((c) => ({ cat: c }))
     return [
       { dir: 'in' as const, label: lang === 'hi' ? 'आवक' : 'Money In', items: tree('in') },
       { dir: 'out' as const, label: lang === 'hi' ? 'जावक' : 'Money Out', items: tree('out') },
     ]
   }, [categories, lang])
 
-  const count = (c: Category, kids: Category[]) =>
-    (stats.get(c.id)?.count ?? 0) + kids.reduce((n, k) => n + (stats.get(k.id)?.count ?? 0), 0)
+  const count = (c: Category) => stats.get(c.id)?.count ?? 0
 
-  const item = (c: Category, n: number, child = false) => {
+  const item = (c: Category, n: number) => {
     const active = pathname === `/category/${c.id}`
     return (
       <Link
@@ -68,7 +59,7 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
         title={nm(c)}
         className={cx(
           'apple-press flex h-9 items-center gap-2.5 rounded-xl pr-2 text-sm transition-colors',
-          child ? 'pl-8' : 'pl-3',
+          'pl-3',
           active
             ? 'bg-[#007AFF] font-semibold text-white shadow-sm'
             : 'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#2C2C2E]'
@@ -76,7 +67,7 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
       >
         <AppIcon
           name={c.icon}
-          className={cx('h-4 w-4 shrink-0', active ? 'text-white' : child ? 'text-[#8E8E93]' : 'text-[#007AFF] dark:text-[#0A84FF]')}
+          className={cx('h-4 w-4 shrink-0', active ? 'text-white' : 'text-[#007AFF] dark:text-[#0A84FF]')}
         />
         <span className="min-w-0 flex-1 truncate">{nm(c)}</span>
         {n > 0 && (
@@ -111,10 +102,9 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
               {lang === 'hi' ? 'रजिस्टर जोड़ें' : 'Add register'}
             </Link>
           )}
-          {g.items.map(({ cat, kids }) => (
+          {g.items.map(({ cat }) => (
             <div key={cat.id} className="flex flex-col gap-0.5">
-              {item(cat, count(cat, kids))}
-              {kids.map((k) => item(k, stats.get(k.id)?.count ?? 0, true))}
+              {item(cat, count(cat))}
             </div>
           ))}
         </div>

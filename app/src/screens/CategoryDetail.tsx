@@ -1,7 +1,7 @@
 'use client'
 
 // One category's entries as a table: date, sub-category, party, note, wallet, amount.
-// Includes entries of its sub-categories. Period filter, search, sortable columns.
+// Period filter, search, sortable columns.
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -13,7 +13,7 @@ import { formatDate, money, periodRange, type PeriodKey } from '../lib/format'
 import { CatIcon, Empty, cx, inputCls } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import type { Txn } from '../db/types'
-import { fieldsFor, isAttachment } from '../components/CustomFields'
+import { fieldsFor, hasBuiltin, isAttachment, isOwnField } from '../components/CustomFields'
 import { TranslitInput } from '../components/TranslitInput'
 import { matches } from '../lib/translit'
 
@@ -21,7 +21,7 @@ type SortKey = 'date' | 'amount'
 
 export function CategoryDetail() {
   const { id } = useParams<{ id: string }>()
-  const { categories, maps, live, nm, lang, access } = useData()
+  const { maps, live, nm, lang, access } = useData()
   const navigate = useNavigate()
   const [period, setPeriod] = useState<PeriodKey>('toDate')
   const [q, setQ] = useState('')
@@ -35,19 +35,15 @@ export function CategoryDetail() {
       touchRecentRegister(cat.businessId, cat.id)
     }
   }, [cat?.businessId, cat?.id])
-  const parent = cat?.parentId ? maps.cats.get(cat.parentId) : undefined
-  const kids = useMemo(() => categories.filter((c) => c.parentId === id), [categories, id])
-  const hasKids = kids.length > 0
   const fields = useMemo(() => fieldsFor(cat, maps.cats), [cat, maps.cats])
-  const textFields = fields.filter((f) => !isAttachment(f))
-  const fileFields = fields.filter(isAttachment)
+  const textFields = fields.filter((f) => !isAttachment(f) && isOwnField(f))
+  const fileFields = fields.filter((f) => isAttachment(f) && isOwnField(f))
 
   const rows = useMemo(() => {
-    const ids = new Set([id, ...kids.map((k) => k.id)])
     const r = periodRange(period)
     const needle = q.trim()
     const list = live.filter((t) => {
-      if (!t.categoryId || !ids.has(t.categoryId)) return false
+      if (t.categoryId !== id) return false
       if (t.date < r.from || t.date > r.to) return false
       if (!needle) return true
       const p = t.partyId ? maps.parties.get(t.partyId) : undefined
@@ -59,7 +55,7 @@ export function CategoryDetail() {
         ? (a.amount - b.amount) * dir
         : (a.date === b.date ? a.createdAt.localeCompare(b.createdAt) : a.date.localeCompare(b.date)) * dir
     )
-  }, [id, kids, live, period, q, sort, maps.parties])
+  }, [id, live, period, q, sort, maps.parties])
 
   if (!cat) {
     return (
@@ -73,15 +69,20 @@ export function CategoryDetail() {
   const isIn = cat.direction === 'in'
   const tone = isIn ? 'text-[#1C7430] dark:text-[#30D158]' : 'text-[#D70015] dark:text-[#FF453A]'
 
+  // Only the columns this register has: Date and Amount always, the rest from its settings.
+  const showParty = hasBuiltin(fields, 'party')
+  const showNote = hasBuiltin(fields, 'note')
+  const showPhoto = hasBuiltin(fields, 'photo')
+  const showFiles = fileFields.length > 0 || showPhoto
+  const label = (k: 'party' | 'note', fallback: string) => fields.find((f) => f.builtin === k)?.label || fallback
+
   const cols = {
     date: hi ? 'तारीख' : 'Date',
-    sub: hi ? 'उप-रजिस्टर' : 'Sub-register',
     party: hi ? 'पार्टी' : 'Party',
     note: hi ? 'विवरण' : 'Note',
     amount: hi ? 'रकम' : 'Amount',
   }
 
-  const subOf = (t: Txn) => (t.categoryId && t.categoryId !== id ? nm(maps.cats.get(t.categoryId)) : '—')
   const partyOf = (t: Txn) => (t.partyId ? maps.parties.get(t.partyId)?.name ?? '' : '')
 
   const sortBtn = (key: SortKey, label: string, right = false) => (
@@ -101,11 +102,6 @@ export function CategoryDetail() {
       <div className="flex items-center gap-3">
         <CatIcon icon={cat.icon} size="lg" />
         <div className="min-w-0 flex-1">
-          {parent && (
-            <Link href={`/category/${parent.id}`} className="text-xs font-semibold text-[#007AFF]">
-              {nm(parent)} ›
-            </Link>
-          )}
           <h1 className="apple-title-2 truncate text-neutral-900 dark:text-white">{nm(cat)}</h1>
           <p className="text-xs text-neutral-500">{isIn ? (hi ? 'आवक' : 'Money In') : hi ? 'जावक' : 'Money Out'}</p>
         </div>
@@ -168,14 +164,13 @@ export function CategoryDetail() {
               <thead>
                 <tr className="border-b border-black/[0.06] bg-neutral-50 text-left text-xs text-neutral-500 dark:border-white/[0.08] dark:bg-[#2C2C2E]/60">
                   <th className="px-3 py-2.5 sm:px-4">{sortBtn('date', cols.date)}</th>
-                  {hasKids && <th className="px-3 py-2.5 font-semibold">{cols.sub}</th>}
-                  <th className="px-3 py-2.5 font-semibold">{cols.party}</th>
+                  {showParty && <th className="px-3 py-2.5 font-semibold">{label('party', cols.party)}</th>}
                   {textFields.map((f) => (
                     <th key={f.id} className="whitespace-nowrap px-3 py-2.5 font-semibold">{f.label}</th>
                   ))}
-                  <th className="px-3 py-2.5 font-semibold">{cols.note}</th>
+                  {showNote && <th className="px-3 py-2.5 font-semibold">{label('note', cols.note)}</th>}
                   <th className="px-4 py-2.5 text-right">{sortBtn('amount', cols.amount, true)}</th>
-                  {(fileFields.length > 0 || rows.some((r) => r.photoId)) && <th className="px-3 py-2.5 font-semibold">📎</th>}
+                  {showFiles && <th className="px-3 py-2.5 font-semibold">📎</th>}
                 </tr>
               </thead>
               <tbody>
@@ -186,19 +181,20 @@ export function CategoryDetail() {
                     className="cursor-pointer border-b border-black/[0.04] last:border-0 hover:bg-[#007AFF]/5 dark:border-white/[0.06]"
                   >
                     <td className="whitespace-nowrap px-3 py-2.5 text-neutral-600 sm:px-4 dark:text-neutral-300">{formatDate(t.date, lang)}</td>
-                    {hasKids && <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-200">{subOf(t)}</td>}
-                    <td className="px-3 py-2.5 font-medium text-neutral-900 dark:text-white">{partyOf(t) || '—'}</td>
+                    {showParty && <td className="px-3 py-2.5 font-medium text-neutral-900 dark:text-white">{partyOf(t) || '—'}</td>}
                     {textFields.map((f) => (
                       <td key={f.id} className="whitespace-nowrap px-3 py-2.5 text-neutral-700 dark:text-neutral-200">{t.extra?.[f.id] || '—'}</td>
                     ))}
-                    <td className="max-w-[110px] truncate px-3 sm:max-w-[240px] py-2.5 text-neutral-600 dark:text-neutral-300" title={t.note}>
-                      {t.note || '—'}
-                    </td>
+                    {showNote && (
+                      <td className="max-w-[110px] truncate px-3 sm:max-w-[240px] py-2.5 text-neutral-600 dark:text-neutral-300" title={t.note}>
+                        {t.note || '—'}
+                      </td>
+                    )}
                     <td className={cx('tabular-numbers whitespace-nowrap px-4 py-2.5 text-right font-semibold', tone)}>{money(t.amount)}</td>
-                    {(fileFields.length > 0 || rows.some((r) => r.photoId)) && (
+                    {showFiles && (
                       <td className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold">
                         {(() => {
-                          const n = fileFields.filter((f) => t.extra?.[f.id]).length + (t.photoId ? 1 : 0)
+                          const n = fileFields.filter((f) => t.extra?.[f.id]).length + (showPhoto && t.photoId ? 1 : 0)
                           return n ? <span className="text-[#1C7430] dark:text-[#30D158]">✓ {n}</span> : <span className="text-[#B45309]">{hi ? 'बाकी' : 'Pending'}</span>
                         })()}
                       </td>
@@ -208,11 +204,11 @@ export function CategoryDetail() {
               </tbody>
               <tfoot>
                 <tr className="border-t border-black/[0.08] bg-neutral-50 font-bold dark:border-white/[0.1] dark:bg-[#2C2C2E]/60">
-                  <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-200 sm:px-4" colSpan={(hasKids ? 4 : 3) + textFields.length}>
+                  <td className="px-3 py-2.5 text-neutral-700 dark:text-neutral-200 sm:px-4" colSpan={1 + Number(showParty) + Number(showNote) + textFields.length}>
                     {hi ? 'कुल' : 'Total'} · {rows.length}
                   </td>
                   <td className={cx('tabular-numbers whitespace-nowrap px-4 py-2.5 text-right', tone)}>{money(total)}</td>
-                  {(fileFields.length > 0 || rows.some((r) => r.photoId)) && <td />}
+                  {showFiles && <td />}
                 </tr>
               </tfoot>
             </table>

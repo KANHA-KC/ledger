@@ -2,10 +2,11 @@
 
 // Custom entry fields: the editor used in category settings, and the inputs shown in the entry form.
 
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowUp, Camera, FileText, Image as ImageIcon, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Camera, Check, ChevronDown, FileText, Image as ImageIcon, Lock, Plus, Trash2, X } from 'lucide-react'
 import { db, uuid } from '../db/db'
-import type { Category, CustomField, FieldType } from '../db/types'
+import type { BuiltinField, Category, CustomField, FieldType } from '../db/types'
 import { compressImage } from '../lib/photo'
 import { cx } from './ui'
 import { TranslitInput } from './TranslitInput'
@@ -28,11 +29,22 @@ export const TYPE_LABELS: Record<FieldType, { en: string; hi: string }> = {
 
 export const isAttachment = (f: CustomField) => f.type === 'photo' || f.type === 'file'
 
-/** Fields of the parent category first, then the category's own. */
-export function fieldsFor(cat: Category | undefined, cats: Map<string, Category>): CustomField[] {
-  if (!cat) return []
-  const parent = cat.parentId ? cats.get(cat.parentId) : undefined
-  return [...(parent?.fields ?? []), ...(cat.fields ?? [])]
+/** Optional standard columns a register can add (kept on the entry itself). */
+export const BUILTIN_FIELDS: Record<BuiltinField, { en: string; hi: string; icon: string; type: FieldType }> = {
+  party: { en: 'Person / Party', hi: 'व्यक्ति / पार्टी', icon: '👤', type: 'text' },
+  note: { en: 'Note', hi: 'नोट', icon: '📝', type: 'text' },
+  photo: { en: 'Bill photo', hi: 'बिल फ़ोटो', icon: '📷', type: 'photo' },
+}
+
+/** The register's own columns (custom ones, stored in the entry's `extra`). */
+export const isOwnField = (f: CustomField) => !f.builtin
+
+export const hasBuiltin = (fields: CustomField[], key: BuiltinField) => fields.some((f) => f.builtin === key)
+
+/** The register's entry-form fields. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function fieldsFor(cat: Category | undefined, _cats?: Map<string, Category>): CustomField[] {
+  return cat?.fields ?? []
 }
 
 // ---------------------------------------------------------------------------
@@ -57,16 +69,27 @@ export function FieldsEditor({
     onChange(next)
   }
 
+  const fixed = hi ? [['रकम', '₹'], ['तारीख', '📅']] : [['Amount', '₹'], ['Date', '📅']]
+
   return (
     <div className="space-y-2.5">
-      {value.length === 0 && (
-        <p className="rounded-xl bg-neutral-100/70 p-3 text-xs text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+      <div>
+        <div className="mb-1.5 text-sm font-semibold text-neutral-900 dark:text-white">{hi ? 'कॉलम' : 'Columns'}</div>
+        <div className="flex flex-wrap gap-1.5">
+          {fixed.map(([label, icon]) => (
+            <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600 dark:border-white/[0.08] dark:bg-neutral-800 dark:text-neutral-300">
+              <span aria-hidden>{icon}</span>
+              {label}
+              <Lock className="h-3 w-3 text-neutral-400" aria-label={hi ? 'हर रजिस्टर में' : 'In every register'} />
+            </span>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-neutral-500">
           {hi
-            ? 'इस रजिस्टर की एंट्री में और क्या भरना है? जैसे खसरा नं., रकबा, ग्राम, फ़ोटो या पंचनामा PDF।'
-            : 'What else should an entry in this register ask for? e.g. Khasra no., area, village, a site photo or a PDF.'}
+            ? 'हर एंट्री में रकम और तारीख होती है। बाकी कॉलम आप नीचे चुनें।'
+            : 'Every entry has an amount and a date. Pick any other columns below.'}
         </p>
-      )}
-
+      </div>
       {value.map((f, i) => (
         <div key={f.id} className="rounded-xl border border-black/10 p-3 dark:border-white/10">
           <div className="flex items-center gap-2">
@@ -90,18 +113,18 @@ export function FieldsEditor({
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-2 pl-7">
-            <select
-              className={cx(formBoxCls, 'h-9 w-auto pr-8 text-sm')}
-              value={f.type}
-              onChange={(e) => set(i, { type: e.target.value as FieldType })}
-              aria-label={hi ? 'प्रकार' : 'Type'}
-            >
-              {(Object.keys(TYPE_LABELS) as FieldType[]).map((k) => (
-                <option key={k} value={k}>
-                  {hi ? TYPE_LABELS[k].hi : TYPE_LABELS[k].en}
-                </option>
-              ))}
-            </select>
+            {f.builtin ? (
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-neutral-100 px-3 text-sm font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                <span aria-hidden>{BUILTIN_FIELDS[f.builtin].icon}</span>
+                {hi ? BUILTIN_FIELDS[f.builtin].hi : BUILTIN_FIELDS[f.builtin].en}
+              </span>
+            ) : (
+              <TypeSelect
+                value={f.type}
+                onChange={(v) => set(i, { type: v })}
+                hi={hi}
+              />
+            )}
             <label className="flex items-center gap-1.5 text-sm text-neutral-700 dark:text-neutral-300">
               <input type="checkbox" checked={!!f.required} onChange={(e) => set(i, { required: e.target.checked })} className="h-4 w-4 accent-[#007AFF]" />
               {hi ? 'ज़रूरी *' : 'Required *'}
@@ -120,17 +143,6 @@ export function FieldsEditor({
               />
             </div>
           )}
-          {!isAttachment(f) && f.type !== 'select' && (
-            <div className="mt-2 pl-7">
-              <input
-                className={cx(formBoxCls, 'h-9 text-sm')}
-                value={f.placeholder ?? ''}
-                placeholder={hi ? 'उदाहरण (वैकल्पिक): उदा. 31/1' : 'Example hint (optional): e.g. 31/1'}
-                onChange={(e) => set(i, { placeholder: e.target.value })}
-                aria-label={hi ? 'उदाहरण' : 'Example hint'}
-              />
-            </div>
-          )}
         </div>
       ))}
 
@@ -139,8 +151,93 @@ export function FieldsEditor({
         onClick={() => onChange([...value, { id: uuid(), label: '', type: 'text' }])}
         className="apple-press flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#007AFF]/50 px-4 text-sm font-semibold text-[#007AFF] hover:bg-[#007AFF]/5"
       >
-        <Plus className="h-4 w-4" /> {hi ? 'फ़ील्ड जोड़ें' : 'Add field'}
+        <Plus className="h-4 w-4" /> {hi ? 'कॉलम जोड़ें' : 'Add column'}
       </button>
+    </div>
+  )
+}
+
+function TypeSelect({
+  value,
+  onChange,
+  hi,
+}: {
+  value: FieldType
+  onChange: (v: FieldType) => void
+  hi: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={hi ? 'प्रकार' : 'Type'}
+        className={cx(
+          formBoxCls,
+          'apple-press flex h-9 w-auto min-w-[144px] items-center justify-between gap-2 pr-2.5 text-sm font-medium'
+        )}
+      >
+        <span>{hi ? TYPE_LABELS[value].hi : TYPE_LABELS[value].en}</span>
+        <ChevronDown
+          className={cx(
+            'h-4 w-4 shrink-0 text-neutral-400 transition-transform',
+            open && 'rotate-180'
+          )}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 top-full z-30 mt-1.5 min-w-[184px] overflow-hidden rounded-xl border border-black/[0.08] bg-white p-1 shadow-xl dark:border-white/[0.1] dark:bg-[#2C2C2E]"
+        >
+          {(Object.keys(TYPE_LABELS) as FieldType[]).map((k) => {
+            const active = k === value
+            return (
+              <button
+                key={k}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(k)
+                  setOpen(false)
+                }}
+                className={cx(
+                  'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
+                  active
+                    ? 'bg-[#007AFF]/10 font-semibold text-[#007AFF]'
+                    : 'text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/10'
+                )}
+              >
+                <span>{hi ? TYPE_LABELS[k].hi : TYPE_LABELS[k].en}</span>
+                {active && <Check className="h-4 w-4 shrink-0 text-[#007AFF]" />}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

@@ -10,7 +10,7 @@ import { noteNavigation, setNumerals } from '../lib/format'
 import { usePathname, useRouter } from 'next/navigation'
 import { markDirty, startSyncLoop } from '../lib/sync'
 import { registerServiceWorker } from '../lib/offline'
-import { renameLegacyDefaults } from '../db/seed'
+import { flattenSubRegisters, renameLegacyDefaults } from '../db/seed'
 import { checkAndRunScheduledBackup } from '../lib/backup'
 import { removeLeftoverDemoShop } from '../lib/removeDemo'
 import { hasPin } from '../lib/auth'
@@ -62,6 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setNumerals(await getSetting('numerals', 'latn'))
       setHc(await getSetting('highContrast', false))
       await removeLeftoverDemoShop().catch(() => {})
+      for (const c of await flattenSubRegisters().catch(() => [])) markDirty('categories', c.businessId, c.id)
       const id = await getSetting<string>('activeBusiness', '')
       const b = id ? await db.businesses.get(id) : undefined
       if (b) {

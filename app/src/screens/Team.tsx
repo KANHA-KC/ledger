@@ -456,7 +456,6 @@ function RegisterAccessList({ value, onChange }: { value: MemberGrants; onChange
     [hi ? 'आवक' : 'Money In', regs.filter((c) => c.direction === 'in')],
     [hi ? 'जावक' : 'Money Out', regs.filter((c) => c.direction === 'out')],
   ]
-  const subCount = (id: string) => categories.filter((c) => c.parentId === id).length
 
   const set = (id: string, p: Pick) => {
     const next = { ...value }
@@ -489,17 +488,11 @@ function RegisterAccessList({ value, onChange }: { value: MemberGrants; onChange
           <div className="px-4 pb-1 pt-3 text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">{title}</div>
           <div className="divide-y divide-black/[0.04] dark:divide-white/[0.06]">
             {list.map((c) => {
-              const n = subCount(c.id)
               return (
                 <div key={c.id} className="flex items-center gap-3 px-4 py-2.5">
                   <CatIcon icon={c.icon} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-neutral-900 dark:text-white">{nm(c)}</span>
-                    {n > 0 && (
-                      <span className="block text-[11px] text-neutral-500">
-                        {hi ? `+ ${n} उप-रजिस्टर` : `+ ${n} sub-register${n === 1 ? '' : 's'}`}
-                      </span>
-                    )}
                   </span>
                   <div className="w-[184px] shrink-0"><AppleSegmentedControl<Pick> size="sm" value={value[c.id] ?? 'none'} onChange={(p) => set(c.id, p)} options={pickOptions} /></div>
                 </div>

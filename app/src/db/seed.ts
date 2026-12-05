@@ -252,3 +252,23 @@ export async function renameLegacyDefaults(businessId: string): Promise<string[]
   }
   return changed
 }
+
+/**
+ * Sub-registers are gone: turn any into normal registers. Each takes its parent's fields first
+ * (it used to inherit them), then its own. Returns { businessId, id } of every changed register
+ * so the caller can queue them for sync. The server does the same in a migration.
+ */
+export async function flattenSubRegisters(): Promise<{ businessId: string; id: string }[]> {
+  const nested = await db.categories.filter((c) => !!c.parentId).toArray()
+  if (!nested.length) return []
+  const now = new Date().toISOString()
+  const changed: { businessId: string; id: string }[] = []
+  for (const c of nested) {
+    const parent = c.parentId ? await db.categories.get(c.parentId) : undefined
+    const own = c.fields ?? []
+    const inherited = (parent?.fields ?? []).filter((f) => !own.some((o) => o.id === f.id))
+    await db.categories.update(c.id, { parentId: null, fields: [...inherited, ...own], updatedAt: now })
+    changed.push({ businessId: c.businessId, id: c.id })
+  }
+  return changed
+}

@@ -126,7 +126,7 @@ function accountToServer(a: Account) {
 function categoryToServer(c: Category) {
   return {
     id: c.id, direction: c.direction, name_en: c.name_en, name_hi: c.name_hi, icon: c.icon, color: c.color,
-    parent_id: c.parentId ?? null, is_default: !!c.isDefault, sort: c.sort ?? 0, hidden: !!c.hidden,
+    parent_id: null, is_default: !!c.isDefault, sort: c.sort ?? 0, hidden: !!c.hidden,
     special: c.special ?? null, key: c.key ?? null, fields: c.fields ?? [],
     deleted_at: iso(c.deletedAt), updated_at: c.updatedAt ?? new Date(0).toISOString(),
   }
@@ -302,7 +302,7 @@ export async function pullUpdates(businessId: string): Promise<number> {
     const local = await db.categories.get(c.id)
     if (!(await serverWins('categories', c.id, local, c.updated_at))) continue
     await db.categories.put({
-      id: c.id, businessId: c.business_id, orgId: c.org_id, parentId: c.parent_id, direction: c.direction,
+      id: c.id, businessId: c.business_id, orgId: c.org_id, parentId: null, direction: c.direction,
       key: c.key ?? undefined, name_en: c.name_en, name_hi: c.name_hi, icon: c.icon, color: c.color,
       isDefault: !!c.is_default, hidden: !!c.hidden, special: c.special ?? undefined, sort: c.sort ?? 0,
       fields: Array.isArray(c.fields) ? c.fields : local?.fields,
@@ -359,10 +359,17 @@ export async function pullUpdates(businessId: string): Promise<number> {
 // ---------------------------------------------------------------------------
 
 /** Push then pull for every syncable shop on this device. */
+let rerunAfter = false
+
 export async function fullSync(onlyBusinessId?: string): Promise<void> {
   if (!isCloudEnabled() || typeof navigator === 'undefined' || !navigator.onLine) return
-  if (syncInProgress) return
+  if (syncInProgress) {
+    // A save landed while a sync is running: run once more right after it, so it uploads now.
+    rerunAfter = true
+    return
+  }
   syncInProgress = true
+  rerunAfter = false
   try {
     if (!(await hasSession())) {
       await setState({ signedIn: false })
@@ -388,6 +395,10 @@ export async function fullSync(onlyBusinessId?: string): Promise<void> {
     await setState({ lastError: msg })
   } finally {
     syncInProgress = false
+    if (rerunAfter) {
+      rerunAfter = false
+      setTimeout(() => fullSync().catch(() => {}), 0)
+    }
   }
 }
 

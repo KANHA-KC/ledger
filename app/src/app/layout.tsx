@@ -3,7 +3,7 @@ import './globals.css'
 import { AppShell } from '../components/AppShell'
 
 export const metadata: Metadata = {
-  title: 'RegisterBook — Smart Ledger for Business',
+  title: 'RegisterBook — Your Business Register',
   description: 'Bilingual (हिंदी / English) Apple-designed offline-first business ledger.',
   manifest: '/manifest.json',
   icons: {

@@ -4,7 +4,7 @@
 // database). A Member only sees the registers an admin shared with them, each as
 //   Editor: add and change entries, and change the register's fields
 //   Viewer: read only
-// Access is set on top-level registers; sub-registers follow their parent. Udhaar and owner
+// Access is set per register. Udhaar and owner
 // capital registers are shared with every member (editable if they are Editor somewhere).
 //
 // The grants are cached in the `register_access_<businessId>` setting so this works offline.
@@ -30,7 +30,7 @@ const grantsKey = (businessId: string) => `register_access_${businessId}`
 export const membersKey = (b: Business) => `org_members_${b.orgId ?? b.id}`
 
 /** Registers that are granted one by one: top-level, not udhaar / owner capital. */
-export const isGrantableRegister = (c: Category) => !c.parentId && !c.deletedAt && !isSystemCategory(c)
+export const isGrantableRegister = (c: Category) => !c.deletedAt && !isSystemCategory(c)
 
 export const getAllGrants = (businessId: string) => getSetting<AllGrants>(grantsKey(businessId), {})
 
@@ -123,7 +123,7 @@ export function buildAccess(role: MemberRole, mine: MemberGrants | undefined, ca
     if (!id) return canWriteAny ? 'editor' : 'viewer'
     const c = cats.get(id)
     if (!c) return null
-    const root = (c.parentId && cats.get(c.parentId)) || c
+    const root = c
     if (isSystemCategory(root)) return canWriteAny ? 'editor' : 'viewer'
     if (!grants) return legacy
     return grants[root.id] ?? null

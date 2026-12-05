@@ -10,17 +10,18 @@ import {
   Check,
   Pencil,
   Plus,
+  SlidersHorizontal,
 } from 'lucide-react'
 import Link from 'next/link'
 import { getSetting, setSetting, uuid } from '../db/db'
 import { saveTxn, softDelete, undelete } from '../db/ledger'
-import type { Direction, Txn } from '../db/types'
+import type { BuiltinField, Category, CustomField, Direction, Txn } from '../db/types'
 import { undoSave, useData, useToast } from '../store'
 import { PartyPicker, resolveOrCreateParty } from '../components/PartyPicker'
 import { TranslitInput } from '../components/TranslitInput'
 import { CatIcon, Confirm, cx } from '../components/ui'
 import { AppleDatePicker } from '../components/apple/AppleDatePicker'
-import { AttachBox, FieldInput, fieldsFor, formLabelCls, isAttachment } from '../components/CustomFields'
+import { AttachBox, BUILTIN_FIELDS, FieldInput, formLabelCls, hasBuiltin, isAttachment } from '../components/CustomFields'
 import { money, todayISO, addDaysISO, goBack } from '../lib/format'
 import { evaluateAmountExpr, sanitizeAmountExpr } from '../lib/calc'
 import { touchRecentRegister } from '../lib/recentRegisters'
@@ -112,7 +113,7 @@ export function AddEntry() {
   const hasExpr = calc.hasOperator
   const paise = !calc.error && calc.paise > 0 ? calc.paise : 0
   const hi = lang === 'hi'
-  const fieldList = useMemo(() => fieldsFor(cat, maps.cats), [cat, maps.cats])
+  const fieldList = useMemo(() => entryColumns(cat, editing, hi), [cat, editing, hi])
   const setField = (id: string, v: string) => {
     setExtra((x) => ({ ...x, [id]: v }))
     setMissing((m) => {
@@ -183,11 +184,13 @@ export function AddEntry() {
       setErr(hi ? 'रजिस्टर चुनें' : 'Pick a register')
       return
     }
-    const fl = fieldsFor(c, maps.cats)
-    const need = fl.filter((f) => f.required && !(extra[f.id] ?? '').trim())
+    const fl = entryColumns(c, editing, hi)
+    const filled = (f: CustomField) =>
+      f.builtin === 'party' ? !!(partyId || partyText.trim()) : f.builtin === 'note' ? !!note.trim() : f.builtin === 'photo' ? !!photoId : !!(extra[f.id] ?? '').trim()
+    const need = fl.filter((f) => f.required && !filled(f))
     if (need.length) {
       setMissing(new Set(need.map((f) => f.id)))
-      setErr((hi ? 'ये भरना ज़रूरी है: ' : 'Please fill: ') + need.map((f) => f.label).join(', '))
+      setErr((hi ? 'ये भरना ज़रूरी है: ' : 'Please fill: ') + need.map((f) => colLabel(f)).join(', '))
       return
     }
     const keep = new Set(fl.map((f) => f.id))
@@ -510,58 +513,62 @@ export function AddEntry() {
                 onChange={setDate}
               />
             </div>
-            <div>
-              <span className={formLabelCls}>{t('add.party') || 'Person / Party'}</span>
-              <PartyPicker
-                value={partyId}
-                text={partyText}
-                onChange={(id, txt) => {
-                  setPartyId(id)
-                  setPartyText(txt)
-                }}
-              />
-            </div>
-
             {fieldList.filter((f) => !isAttachment(f)).map((f) => (
-              <div key={f.id}>
+              <div key={f.id} className={f.builtin === 'note' ? 'sm:col-span-2 lg:col-span-1' : undefined}>
                 <span className={formLabelCls}>
-                  {f.label}
+                  {colLabel(f)}
                   {f.required && <span className="text-[#FF3B30]"> *</span>}
                 </span>
                 <div className={cx('rounded-xl', missing.has(f.id) && 'ring-2 ring-[#FF3B30]')}>
-                  <FieldInput field={f} value={extra[f.id] ?? ''} onChange={(v) => setField(f.id, v)} />
-                </div>
-              </div>
-            ))}
-
-            <div className="sm:col-span-2 lg:col-span-1">
-              <span className={formLabelCls}>{t('add.note') || 'Note'}</span>
-              <TranslitInput value={note} onChange={setNote} placeholder={t('add.notePh') || 'Add a note or bill details...'} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 px-4 pb-4 sm:grid-cols-2 sm:px-5 sm:pb-5 lg:grid-cols-3">
-            <div>
-              <span className={formLabelCls}>📷 {t('add.photo') || 'Bill photo'}</span>
-              <AttachBox value={photoId} onChange={setPhotoId} hi={hi} />
-            </div>
-            {fieldList.filter(isAttachment).map((f) => (
-              <div key={f.id}>
-                <span className={formLabelCls}>
-                  {f.type === 'file' ? '📄' : '📷'} {f.label}
-                  {f.required && <span className="text-[#FF3B30]"> *</span>}
-                </span>
-                <div className={cx('rounded-xl', missing.has(f.id) && 'ring-2 ring-[#FF3B30]')}>
-                  <AttachBox value={extra[f.id] || null} onChange={(id) => setField(f.id, id ?? '')} allowPdf={f.type === 'file'} hi={hi} />
+                  {f.builtin === 'party' ? (
+                    <PartyPicker
+                      value={partyId}
+                      text={partyText}
+                      onChange={(id, txt) => {
+                        setPartyId(id)
+                        setPartyText(txt)
+                      }}
+                    />
+                  ) : f.builtin === 'note' ? (
+                    <TranslitInput value={note} onChange={setNote} placeholder={t('add.notePh') || 'Add a note or bill details...'} />
+                  ) : (
+                    <FieldInput field={f} value={extra[f.id] ?? ''} onChange={(v) => setField(f.id, v)} />
+                  )}
                 </div>
               </div>
             ))}
           </div>
+
+          {fieldList.some(isAttachment) && (
+            <div className="grid grid-cols-1 gap-4 px-4 pb-4 sm:grid-cols-2 sm:px-5 sm:pb-5 lg:grid-cols-3">
+              {fieldList.filter(isAttachment).map((f) => (
+                <div key={f.id}>
+                  <span className={formLabelCls}>
+                    {f.type === 'file' ? '📄' : '📷'} {colLabel(f)}
+                    {f.required && <span className="text-[#FF3B30]"> *</span>}
+                  </span>
+                  <div className={cx('rounded-xl', missing.has(f.id) && 'ring-2 ring-[#FF3B30]')}>
+                    {f.builtin === 'photo' ? (
+                      <AttachBox value={photoId} onChange={setPhotoId} hi={hi} />
+                    ) : (
+                      <AttachBox value={extra[f.id] || null} onChange={(id) => setField(f.id, id ?? '')} allowPdf={f.type === 'file'} hi={hi} />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="px-4 pb-4 sm:px-5">
-            {access.canEditFields(cat.parentId ?? cat.id) && <Link href={`/categories?edit=${cat.parentId && !(cat.fields ?? []).length && fieldList.length ? cat.parentId : cat.id}&from=add`} className="text-xs font-semibold text-[#007AFF] hover:underline">
-              ⚙︎ {hi ? 'इस फ़ॉर्म में फ़ील्ड जोड़ें / बदलें' : 'Add or change fields in this form'}
-            </Link>}
+            {access.canEditFields(cat.id) && (
+              <Link
+                href={`/categories?edit=${cat.id}&from=add`}
+                className="apple-press inline-flex items-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.07] px-3.5 py-2 text-xs font-semibold text-[#007AFF] transition-colors hover:bg-[#007AFF]/12 dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] dark:hover:bg-[#0A84FF]/20"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span>{hi ? 'इस रजिस्टर में कॉलम जोड़ें / बदलें' : 'Add or change columns'}</span>
+              </Link>
+            )}
             {editing && editing.history.length > 0 && (
               <p className="mt-2 flex items-center text-xs text-neutral-400">
                 <Pencil className="mr-1 inline h-3 w-3" /> {t('add.history', { count: editing.history.length })}
@@ -641,4 +648,29 @@ export function AddEntry() {
       </div>
     </div>
   )
+}
+
+/** Label of a column (standard columns fall back to their default name). */
+function colLabel(f: CustomField, hi = false) {
+  return f.label || (f.builtin ? (hi ? BUILTIN_FIELDS[f.builtin].hi : BUILTIN_FIELDS[f.builtin].en) : '')
+}
+
+/**
+ * Columns the entry form shows: the register's own list, in its order. Person / Note / Bill photo
+ * only when the register has them — plus Person for udhaar registers (it is the udhaar), and any
+ * of the three an old entry already holds, so nothing saved is hidden.
+ */
+function entryColumns(cat: Category | undefined, editing: Txn | undefined, hi: boolean): CustomField[] {
+  if (!cat) return []
+  const list = [...(cat.fields ?? [])]
+  const add = (k: BuiltinField, front = false) => {
+    if (hasBuiltin(list, k)) return
+    const f: CustomField = { id: `_${k}`, label: hi ? BUILTIN_FIELDS[k].hi : BUILTIN_FIELDS[k].en, type: BUILTIN_FIELDS[k].type, builtin: k }
+    if (front) list.unshift(f)
+    else list.push(f)
+  }
+  if (isSystemCategory(cat) || editing?.partyId) add('party', true)
+  if (editing?.note) add('note')
+  if (editing?.photoId) add('photo')
+  return list
 }

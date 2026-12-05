@@ -61,10 +61,14 @@ export type CategorySpecial = 'udhaar_diya' | 'udhaar_mila' | 'udhaar_liya' | 'u
 /** Extra input a category's entry form asks for (set up in Categories → edit). */
 export type FieldType = 'text' | 'number' | 'date' | 'select' | 'photo' | 'file'
 
+/** Optional standard columns: saved on the entry itself (partyId / note / photoId), not in `extra`. */
+export type BuiltinField = 'party' | 'note' | 'photo'
+
 export interface CustomField {
   id: string
   label: string
   type: FieldType
+  builtin?: BuiltinField
   options?: string[] // select only
   required?: boolean
   placeholder?: string

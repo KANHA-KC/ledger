@@ -1152,7 +1152,7 @@ function FilterSheet({
     p,
     r: periodRange(p),
   }))
-  const parents = ctx.categories.filter((c) => !c.parentId && !c.hidden && !isSystemCategory(c) && (!f.dir || c.direction === f.dir))
+  const registers = ctx.categories.filter((c) => !c.hidden && !isSystemCategory(c) && (!f.dir || c.direction === f.dir))
   const filteredParties = useMemo(() => {
     const q = contactQ.trim()
     const list = [...ctx.parties].sort((a, b) => a.name.localeCompare(b.name))
@@ -1288,8 +1288,7 @@ function FilterSheet({
           {section === 'register' && (
             <Field label={t('filter.category') || 'Registers'}>
               <div className="flex flex-wrap gap-1.5">
-                {parents
-                  .flatMap((c) => [c, ...ctx.categories.filter((k) => k.parentId === c.id)])
+                {registers
                   .map((c) => (
                     <Chip
                       key={c.id}
