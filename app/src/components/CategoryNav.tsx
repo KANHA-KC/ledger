@@ -11,16 +11,9 @@ import type { Category } from '../db/types'
 import { useData } from '../store'
 import { cx } from './ui'
 import { AppIcon } from './AppIcon'
+import { isSystemCategory } from '../lib/systemCategory'
 
-/** Kept as categories (udhaar entries, owner's capital) but not listed in the menu. */
-const HIDDEN_IN_MENU = new Set(['udhaar_mila', 'udhaar_liya', 'udhaar_diya', 'udhaar_chukaya', 'malik'])
-
-/** Udhaar and owner-capital categories: still used by the app, but not listed in menus or on the Categories page. */
-export function isSystemCategory(c: Category): boolean {
-  if (c.key && (HIDDEN_IN_MENU.has(c.key) || c.key.toLowerCase().startsWith('udhaar'))) return true
-  if (c.special?.startsWith('udhaar')) return true
-  return false
-}
+export { isSystemCategory }
 
 function isHiddenInMenu(c: Category): boolean {
   return !!c.hidden || isSystemCategory(c)
@@ -42,7 +35,7 @@ export function useCategoryStats() {
 }
 
 export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
-  const { categories, nm, lang } = useData()
+  const { categories, nm, lang, access } = useData()
   const pathname = usePathname()
   const stats = useCategoryStats()
 
@@ -108,7 +101,7 @@ export function CategoryNav({ onNavigate }: { onNavigate?: () => void }) {
             <span className={cx('h-1.5 w-1.5 rounded-full', g.dir === 'in' ? 'bg-[#34C759]' : 'bg-[#FF3B30]')} />
             {g.label}
           </div>
-          {g.items.length === 0 && (
+          {g.items.length === 0 && access.isAdmin && (
             <Link
               href={`/categories?dir=${g.dir}&add=1`}
               onClick={onNavigate}

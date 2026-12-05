@@ -2,10 +2,10 @@
 
 import { useParams, useNavigate } from '../lib/navigation'
 import { useTranslation } from 'react-i18next'
-import { Phone, MessageCircle, ArrowDownLeft, ArrowUpRight, Check } from 'lucide-react'
+import { Phone, MessageCircle, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { useData } from '../store'
 import { formatDate, money } from '../lib/format'
-import { BackButton, Btn, CatIcon, Empty, Money } from '../components/ui'
+import { BackButton, CatIcon, Empty, Money } from '../components/ui'
 
 function reminderLink(phone: string, text: string) {
   const p = phone.replace(/\D/g, '')
@@ -114,7 +114,7 @@ export function PartyDetail() {
                 }`
               )
             }
-            className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#34C759] text-xs font-bold text-white shadow-sm hover:bg-[#30B752]"
+            className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#34C759] px-3.5 text-xs font-bold text-white shadow-sm hover:bg-[#30B752]"
           >
             <ArrowDownLeft className="h-4 w-4 stroke-[3]" />
             <span>{t('party.paisaMila') || 'Paisa Mila'}</span>
@@ -129,7 +129,7 @@ export function PartyDetail() {
                 }`
               )
             }
-            className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#FF3B30] text-xs font-bold text-white shadow-sm hover:bg-[#E0352A]"
+            className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#FF3B30] px-3.5 text-xs font-bold text-white shadow-sm hover:bg-[#E0352A]"
           >
             <ArrowUpRight className="h-4 w-4 stroke-[3]" />
             <span>{t('party.paisaDiya') || 'Paisa Diya'}</span>
@@ -138,7 +138,7 @@ export function PartyDetail() {
           {p.phone && (
             <a
               href={`tel:${p.phone}`}
-              className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl border border-black/[0.08] bg-white text-xs font-bold text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-white"
+              className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl border border-black/[0.08] bg-white px-3.5 text-xs font-bold text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-white"
             >
               <Phone className="h-4 w-4 text-[#007AFF]" />
               <span>{t('act.call') || 'Call'}</span>
@@ -150,7 +150,7 @@ export function PartyDetail() {
               href={reminderLink(p.phone, msg)}
               target="_blank"
               rel="noreferrer"
-              className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] text-xs font-bold text-white shadow-sm hover:bg-[#20BA5A]"
+              className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3.5 text-xs font-bold text-white shadow-sm hover:bg-[#20BA5A]"
             >
               <MessageCircle className="h-4 w-4" />
               <span>{t('act.whatsapp') || 'WhatsApp'}</span>

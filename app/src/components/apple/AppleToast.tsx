@@ -5,7 +5,7 @@ import { CheckCircle2, RotateCcw, X } from 'lucide-react'
 import { useToast } from '../../store'
 
 export function AppleToast() {
-  const { toast, dismissToast } = useToast() as any
+  const { toast, dismissToast } = useToast()
 
   if (!toast) return null
 

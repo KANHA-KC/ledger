@@ -177,11 +177,13 @@ export interface Setting {
 export type OutboxTable = 'accounts' | 'categories' | 'parties' | 'txns' | 'businesses'
 export type OutboxAction = 'upsert' | 'delete'
 
+export type OutboxPayload = { id: string; deleted_at?: string | null } & Record<string, unknown>
+
 export interface OutboxItem {
   id: string
   table: OutboxTable
   action: OutboxAction
   businessId: string
-  payload: any
+  payload: OutboxPayload
   createdAt: string
 }

@@ -307,12 +307,12 @@ export async function fetchOrgMembers(orgId: string): Promise<{ members: MemberR
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!supabase) throw new Error('Cloud is not configured')
   const { data, error } = await supabase.rpc(fn, args)
-  if (error) throw new Error(error.message.replace(/^.*?:\s*(?=Only|Not|Invalid|Password|New person|That is|A shop|Shop not|User not|You cannot)/, ''))
+  if (error) throw new Error(error.message.replace(/^.*?:\s*(?=Only|Not|Invalid|Password|New person|That is|A shop|Shop not|User not|You cannot|Admins|The owner|View-only)/, ''))
   return data as T
 }
 
 /** Add a team member by mobile number (or email). Sign-ups are closed, so a new person gets a login with this starting password. */
-export async function inviteMemberCloud(orgId: string, contact: string, role: MemberRole, password?: string, name?: string): Promise<{ created: boolean }> {
+export async function inviteMemberCloud(orgId: string, contact: string, role: MemberRole, password?: string, name?: string): Promise<{ created: boolean; user_id?: string }> {
   if (role === 'owner') throw new Error('A shop has only one owner')
   return rpc('team_add_member', { p_org: orgId, p_contact: contact.trim(), p_role: role, p_password: password || null, p_name: name || '' })
 }
@@ -361,3 +361,27 @@ export async function revokeInviteCloud(inviteId: string): Promise<boolean> {
   }
   return true
 }
+
+// ---- Per-register access (Admin / Member, Member gets Editor or Viewer per register) ----
+export type RegisterAccessRow = { user_id: string; category_id: string; access: 'editor' | 'viewer' }
+
+/** Admins get every member's grants in the shop; members get only their own (row-level security). */
+export async function fetchRegisterAccessCloud(businessId: string): Promise<RegisterAccessRow[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase
+    .from('register_access')
+    .select('user_id, category_id, access')
+    .eq('business_id', businessId)
+  if (error) throw error
+  return (data ?? []) as RegisterAccessRow[]
+}
+
+/** Replace everything one member can open in this shop. grants: { registerId: 'editor' | 'viewer' } */
+export const replaceRegisterAccessCloud = (businessId: string, userId: string, grants: Record<string, 'editor' | 'viewer'>) =>
+  rpc<number>('register_access_replace', { p_business: businessId, p_user: userId, p_grants: grants })
+
+export const setMemberRoleCloud = (orgId: string, userId: string, role: MemberRole) =>
+  rpc<void>('team_set_role', { p_org: orgId, p_user: userId, p_role: role })
+
+export const renameMemberCloud = (orgId: string, userId: string, name: string) =>
+  rpc<void>('team_rename_member', { p_org: orgId, p_user: userId, p_name: name.trim() })

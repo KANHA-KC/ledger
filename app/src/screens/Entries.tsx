@@ -16,20 +16,18 @@ import {
   FolderInput,
   Pencil,
   Paperclip,
-  ArrowLeftRight,
   Check,
   ArrowDownLeft,
   ArrowUpRight,
   Calendar,
-  ChevronDown,
   Search,
 } from 'lucide-react'
 import { matches } from '../lib/translit'
 import { AppIcon } from '../components/AppIcon'
 import { useData, useToast } from '../store'
 import { activeCount, applyFilter, emptyFilter, filterToParams, parseFilter, type Filter } from '../lib/filters'
-import { formatDate, money, periodRange, rupeesToPaise, todayISO } from '../lib/format'
-import { Btn, CatIcon, Chip, Empty, Field, Sheet, Money, cx, inputCls } from '../components/ui'
+import { formatDate, money, periodRange, rupeesToPaise } from '../lib/format'
+import { Btn, CatIcon, Chip, Empty, Field, Sheet, Money, inputCls } from '../components/ui'
 import { TranslitInput } from '../components/TranslitInput'
 import { downloadEntriesCSV, printEntries } from './reportUtils'
 import { saveTxn, softDelete, undelete } from '../db/ledger'
@@ -47,7 +45,7 @@ export function Entries() {
   const [sp, setSp] = useSearchParams()
   const navigate = useNavigate()
   const data = useData()
-  const { live, maps, nm, lang, categories, accounts, parties, txns } = data
+  const { live, maps, nm, lang, categories, accounts, parties } = data
   const toast = useToast()
 
   const f = parseFilter(sp)
@@ -254,7 +252,7 @@ export function Entries() {
   type ActiveChip = {
     label: string
     iconName?: string
-    lucideIcon?: any
+    lucideIcon?: React.ComponentType<{ className?: string }>
     remove: () => void
   }
   const chips: ActiveChip[] = []
@@ -999,7 +997,7 @@ export function Entries() {
           setSelectedIds(new Set([txn.id]))
           setCategorySheetOpen(true)
         }}
-        onSelectMultiple={(txn) => {
+        onSelectMultiple={() => {
           setActionSheetTxn(null)
           // Row remains selected in selectedIds, allowing user to tap more rows
         }}

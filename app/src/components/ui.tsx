@@ -325,7 +325,6 @@ export function Empty({
 
 export function CatIcon({
   icon,
-  color,
   size = 'md',
   className = '',
 }: {

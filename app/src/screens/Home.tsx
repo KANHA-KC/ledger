@@ -8,27 +8,23 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  ChevronRight,
   Sparkles,
-  Calendar,
   BookCopy,
 } from 'lucide-react'
 import { useData, useToast } from '../store'
 import { isCashIn, isCashOut, saveTxn, softDelete, undelete } from '../db/ledger'
 import type { Txn } from '../db/types'
-import { getSetting, setSetting, db } from '../db/db'
+import { getSetting, setSetting } from '../db/db'
 import {
   addDaysISO,
   moneyShort,
   periodRange,
-  previousRange,
   todayISO,
   type PeriodKey,
   type Range,
 } from '../lib/format'
 import { filterHref } from '../lib/filters'
-import { Card, CatIcon, Empty, Heading, Money, cx, inputCls } from '../components/ui'
-import { AppleCard } from '../components/apple/AppleCard'
+import { CatIcon, Empty, Money, cx } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { AppleDatePicker } from '../components/apple/AppleDatePicker'
 import { EntryRow } from '../components/EntryRow'
@@ -55,13 +51,8 @@ export function Home() {
   const [actionTxn, setActionTxn] = useState<Txn | null>(null)
   const [renameTxn, setRenameTxn] = useState<Txn | null>(null)
   const guide = useLiveQuery(() => getSetting('guide', false), [])
-  const pending = useLiveQuery(
-    () => db.txns.where('businessId').equals(business.id).filter((t) => t.syncStatus === 'pending').count(),
-    [business.id],
-  )
 
   const range = periodRange(period, custom)
-  const prev = previousRange(period, range)
   const inRange = (r: Range) =>
     period === 'toDate'
       ? live.filter((x) => x.date <= r.to)

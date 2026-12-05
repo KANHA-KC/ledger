@@ -12,7 +12,6 @@ import { BUSINESS_TYPES } from '../db/seed'
 import { createAnotherBusiness, listShops, switchBusiness, type ShopOption } from '../lib/businesses'
 import { useData, useToast } from '../store'
 import { AppIcon } from './AppIcon'
-import { Logo } from './Brand'
 import { TranslitInput } from './TranslitInput'
 import { Btn, Field, Sheet, cx, inputCls } from './ui'
 
@@ -43,9 +42,8 @@ export function BusinessSwitcher({ variant }: { variant: 'header' | 'sidebar' | 
   return (
     <>
       {variant === 'header' && (
-        <button type="button" onClick={() => setOpen(true)} aria-label="Switch shop"
-          className="apple-press flex min-w-0 items-center gap-2 rounded-xl text-left">
-          <Logo size={26} className="h-[26px] w-[26px] shrink-0 md:h-8 md:w-8" />
+        <button type="button" onClick={() => setOpen(true)} aria-label="Switch Business"
+          className="apple-press flex min-w-0 items-center gap-1.5 rounded-xl text-left">
           <span className="truncate text-sm font-semibold text-neutral-900 dark:text-white md:text-[15px]">
             {name}
           </span>
@@ -57,7 +55,7 @@ export function BusinessSwitcher({ variant }: { variant: 'header' | 'sidebar' | 
           className="apple-press mb-4 flex w-full items-center gap-2.5 rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-left shadow-sm dark:border-white/[0.08] dark:bg-[#2C2C2E]">
           <Initial name={name} className="h-7 w-7 text-xs" />
           <span className="min-w-0 flex-1">
-            <span className="block text-[10px] font-semibold text-neutral-400">Shop</span>
+            <span className="block text-[10px] font-semibold text-neutral-400">Business</span>
             <span className="block truncate text-sm font-bold text-neutral-900 dark:text-white">{name}</span>
           </span>
           <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400" />
@@ -66,9 +64,9 @@ export function BusinessSwitcher({ variant }: { variant: 'header' | 'sidebar' | 
       {variant === 'card' && (
         <div className="apple-card p-4">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">Your shops</span>
+            <span className="text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">Your Businesses</span>
             <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1 text-xs font-bold text-[#007AFF]">
-              <Plus className="h-3.5 w-3.5" /> New business
+              <Plus className="h-3.5 w-3.5" /> New Business
             </button>
           </div>
           <ShopList onPicked={() => {}} onNew={() => setCreating(true)} compact />
@@ -76,7 +74,7 @@ export function BusinessSwitcher({ variant }: { variant: 'header' | 'sidebar' | 
       )}
 
       <Portal>
-        <Sheet open={open} onClose={() => setOpen(false)} title="Switch shop">
+        <Sheet open={open} onClose={() => setOpen(false)} title="Switch Business">
           <ShopList onPicked={() => setOpen(false)} onNew={() => { setOpen(false); setCreating(true) }} />
         </Sheet>
         <NewBusinessSheet open={creating} onClose={() => setCreating(false)} />
@@ -146,7 +144,7 @@ function ShopList({ onPicked, onNew, compact }: { onPicked: () => void; onNew: (
         <button type="button" onClick={onNew}
           className="apple-press mt-1 flex w-full items-center gap-3 rounded-xl border border-dashed border-[#007AFF]/40 px-3 py-2.5 text-left text-sm font-bold text-[#007AFF]">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#007AFF]/10"><Plus className="h-4 w-4" /></span>
-          Create new business
+          Create New Business
         </button>
       )}
     </div>
@@ -187,7 +185,7 @@ export function NewBusinessSheet({ open, onClose }: { open: boolean; onClose: ()
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="New business"
+    <Sheet open={open} onClose={onClose} title="New Business"
       footer={<Btn tone="blue" className="w-full" disabled={!type || busy} onClick={create}>{busy ? 'Creating…' : 'Create & open'}</Btn>}>
       <p className="mb-3 flex items-center gap-1.5 text-xs text-neutral-500">
         <Store className="h-3.5 w-3.5" /> A separate book with its own wallets, registers and team.

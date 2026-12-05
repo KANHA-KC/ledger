@@ -2,7 +2,7 @@
 
 import { useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Paperclip, ArrowLeftRight, Check } from 'lucide-react'
+import { Paperclip, Check } from 'lucide-react'
 import type { Txn } from '../db/types'
 import { useData } from '../store'
 import { CatIcon, Money } from './ui'
@@ -29,7 +29,7 @@ export function EntryRow({
   onClick,
 }: EntryRowProps) {
   const { t } = useTranslation()
-  const { maps, nm, lang } = useData()
+  const { maps, nm, lang, access } = useData()
   const navigate = useNavigate()
 
   const c = x.categoryId ? maps.cats.get(x.categoryId) : undefined
@@ -66,7 +66,9 @@ export function EntryRow({
       if (typeof window !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate(40)
-        } catch {}
+        } catch {
+          /* ignore */
+        }
       }
       onLongPress?.()
     }, 450)
@@ -138,6 +140,7 @@ export function EntryRow({
       return
     }
 
+    if (!access.canEdit(x.categoryId)) return // view-only register
     navigate(`/add/${x.direction}?edit=${x.id}`)
   }
 

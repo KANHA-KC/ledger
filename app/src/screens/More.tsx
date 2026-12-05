@@ -14,15 +14,10 @@ import {
   ChevronRight,
   Shield,
   Smartphone,
-  Check,
   Cloud,
-  Database,
   Users,
-  Edit3,
-  Eye,
-  BookOpen,
+  UserRound,
   BarChart3,
-  BookCopy,
   LogOut,
   Camera,
   Pencil,
@@ -40,12 +35,9 @@ import { setLanguage } from '../i18n'
 import { checkPin, hasPin, setPin } from '../lib/auth'
 import { fetchCurrentProfile, isCloudEnabled, updateMyProfile } from '../lib/supabase'
 import { readStoredAvatar, readStoredUserName, resizeAvatarFile, writeLocalProfile } from '../lib/avatar'
-import { exportAll } from '../lib/export'
 import { exportLocalDeviceBackup } from '../lib/backup'
 import { BackupSheet } from '../components/BackupSheet'
-import { daysBetween, todayISO } from '../lib/format'
-import { syncEnabled } from '../lib/sync'
-import { Btn, Chip, Confirm, Sheet, inputCls } from '../components/ui'
+import { Btn, Confirm, Sheet, inputCls } from '../components/ui'
 import { AppleListItem } from '../components/apple/AppleListItem'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { PinPad } from './PinPad'
@@ -63,11 +55,6 @@ export function More({
   const numerals =
     useLiveQuery(() => getSetting<'latn' | 'deva'>('numerals', 'latn'), []) ?? 'latn'
   const hc = useLiveQuery(() => getSetting('highContrast', false), []) ?? false
-  const pending =
-    useLiveQuery(
-      () => db.txns.where('businessId').equals(business.id).filter((t) => t.syncStatus === 'pending').count(),
-      [business.id],
-    ) ?? 0
   const [pinStep, setPinStep] = useState<'old' | 'new' | null>(null)
   const [pinErr, setPinErr] = useState('')
   const [reset, setReset] = useState(false)
@@ -100,13 +87,14 @@ export function More({
     return () => { alive = false }
   }, [])
   const shownPhone = (business.ownerPhone || cloudPhone || '').replace(/\D/g, '').slice(-10)
-  const trialDays = Math.max(0, daysBetween(todayISO(), business.trialEndsAt))
 
   useEffect(() => {
     try {
       const th = localStorage.getItem('theme')
       if (th === 'dark') setTheme('dark')
-    } catch {}
+    } catch {
+      /* ignore */
+    }
 
     const syncUser = () => {
       setCurrentUserName(readStoredUserName())
@@ -135,12 +123,6 @@ export function More({
       toast({ text: err instanceof Error ? err.message : 'Could not update picture', tone: 'info' })
     }
   }
-
-  const links = [
-    { to: '/entries', icon: BookOpen, label: t('nav.entries') || 'Entries', bg: 'bg-[#007AFF]' },
-    { to: '/reports', icon: BarChart3, label: t('nav.reports') || 'Reports', bg: 'bg-[#007AFF]' },
-    { to: '/categories', icon: BookCopy, label: t('nav.categories') || 'Registers', bg: 'bg-[#007AFF]' },
-  ]
 
   return (
     <div className="space-y-5">
@@ -194,15 +176,10 @@ export function More({
                     <Shield className="h-3 w-3 shrink-0" />
                     <span>Admin</span>
                   </span>
-                ) : currentUserRole === 'editor' ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[11px] font-bold text-[#007AFF]">
-                    <Edit3 className="h-3 w-3 shrink-0" />
-                    <span>Editor</span>
-                  </span>
                 ) : (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-500/20 bg-neutral-500/10 px-2 py-0.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
-                    <Eye className="h-3 w-3 shrink-0" />
-                    <span>Viewer</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[11px] font-bold text-[#007AFF]">
+                    <UserRound className="h-3 w-3 shrink-0" />
+                    <span>Member</span>
                   </span>
                 )}
               </div>
@@ -216,14 +193,13 @@ export function More({
           </div>
           {/* Profile & Organization Settings, and Log out */}
           <div className="grid grid-cols-2 gap-2.5 border-t border-black/[0.05] pt-3.5 dark:border-white/[0.08] sm:flex sm:shrink-0 sm:items-center sm:gap-2 sm:border-t-0 sm:pt-0">
-            <button
-              type="button"
-              onClick={() => setProfileSheetOpen(true)}
+            <Link
+              href="/team"
               className="apple-press inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#007AFF]/10 px-3.5 text-xs font-bold text-[#007AFF] transition-colors hover:bg-[#007AFF]/15 dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] dark:hover:bg-[#0A84FF]/25 sm:h-9"
             >
               <Users className="h-4 w-4 shrink-0" />
-              <span>Profile & Roles</span>
-            </button>
+              <span>Team & Access</span>
+            </Link>
             <button
               type="button"
               onClick={() => setLogOutOpen(true)}
@@ -302,7 +278,9 @@ export function More({
                     } else {
                       document.documentElement.classList.remove('dark')
                     }
-                  } catch {}
+                  } catch {
+                    /* ignore */
+                  }
                 }}
                 options={[
                   { value: 'light', label: 'Light' },
@@ -420,7 +398,7 @@ export function More({
               try {
                 await exportLocalDeviceBackup()
                 toast({ text: 'Offline backup saved to your device!', tone: 'ok' })
-              } catch (e: any) {
+              } catch {
                 toast({ text: 'Backup failed', tone: 'info' })
               }
             }}

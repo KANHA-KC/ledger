@@ -4,18 +4,12 @@ import React, { useEffect, useState, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Cloud,
-  Download,
   Upload,
   Lock,
   Key,
-  ShieldCheck,
-  CheckCircle2,
-  RefreshCw,
   FolderLock,
-  AlertCircle,
   Smartphone,
   ChevronRight,
-  LogOut,
 } from 'lucide-react'
 import {
   exportLocalDeviceBackup,
@@ -126,9 +120,10 @@ export function BackupSheet({
           const { payload } = await generateBackupPackage(savedPass)
           await uploadToGoogleDrive(token, payload)
           cloudSuccess = true
-        } catch (cloudErr: any) {
+        } catch (cloudErr: unknown) {
           console.warn('Cloud upload warning:', cloudErr)
-          if (cloudErr.message === 'GOOGLE_AUTH_EXPIRED') {
+          const msg = cloudErr instanceof Error ? cloudErr.message : ''
+          if (msg === 'GOOGLE_AUTH_EXPIRED') {
             await reloadStatus()
             toast({
               text: 'Device backup saved! Google Drive session expired. Please re-authenticate your Google Account.',
@@ -138,7 +133,7 @@ export function BackupSheet({
             return
           }
           toast({
-            text: `Device backup saved! (Cloud: ${cloudErr.message || 'offline'})`,
+            text: `Device backup saved! (Cloud: ${msg || 'offline'})`,
             tone: 'info',
           })
           return
@@ -152,9 +147,9 @@ export function BackupSheet({
           : 'Backup complete! Saved to your device.',
         tone: 'ok',
       })
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err)
-      toast({ text: err.message || 'Backup failed', tone: 'info' })
+      toast({ text: err instanceof Error ? err.message : 'Backup failed', tone: 'info' })
     } finally {
       setLoading(false)
       setProgressMsg('')
@@ -179,16 +174,17 @@ export function BackupSheet({
         const { entryCount } = await restoreFromBackupString(rawText, savedPass)
         toast({ text: `Restored ${entryCount} entries successfully!`, tone: 'ok' })
         setTimeout(() => location.reload(), 600)
-      } catch (e: any) {
-        if (e.message === 'PASSPHRASE_REQUIRED' || e.message === 'INVALID_PASSPHRASE') {
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : ''
+        if (msg === 'PASSPHRASE_REQUIRED' || msg === 'INVALID_PASSPHRASE') {
           setRestoreCipherData(rawText)
           setRestorePassphrasePrompt(true)
         } else {
           throw e
         }
       }
-    } catch (err: any) {
-      toast({ text: err.message || 'Restore failed', tone: 'info' })
+    } catch (err: unknown) {
+      toast({ text: err instanceof Error ? err.message : 'Restore failed', tone: 'info' })
     } finally {
       setLoading(false)
       setProgressMsg('')
@@ -208,12 +204,13 @@ export function BackupSheet({
         const { entryCount } = await restoreFromBackupString(text, savedPass)
         toast({ text: `Restored ${entryCount} entries from file!`, tone: 'ok' })
         setTimeout(() => location.reload(), 600)
-      } catch (err: any) {
-        if (err.message === 'PASSPHRASE_REQUIRED' || err.message === 'INVALID_PASSPHRASE') {
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : ''
+        if (msg === 'PASSPHRASE_REQUIRED' || msg === 'INVALID_PASSPHRASE') {
           setRestoreCipherData(text)
           setRestorePassphrasePrompt(true)
         } else {
-          toast({ text: err.message || 'Failed to restore file', tone: 'info' })
+          toast({ text: msg || 'Failed to restore file', tone: 'info' })
         }
       }
     }
@@ -230,7 +227,7 @@ export function BackupSheet({
       setRestorePassInput('')
       setRestoreCipherData(null)
       setTimeout(() => location.reload(), 600)
-    } catch (err: any) {
+    } catch {
       toast({ text: 'Wrong passphrase for this backup', tone: 'info' })
     }
   }
@@ -289,7 +286,7 @@ export function BackupSheet({
                 type="button"
                 onClick={handleBackupNow}
                 disabled={loading}
-                className="apple-press flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#34C759] font-bold text-white shadow-sm hover:bg-[#2EB84E] disabled:opacity-50"
+                className="apple-press flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#34C759] px-4 font-bold text-white shadow-sm hover:bg-[#2EB84E] disabled:opacity-50"
               >
                 <Upload className="h-4 w-4 stroke-[2.5]" />
                 <span>{loading ? progressMsg || 'Backing up...' : t('backup.now') || 'Back Up Now (बैकअप लें)'}</span>
@@ -300,7 +297,7 @@ export function BackupSheet({
                   type="button"
                   onClick={handleRestoreFromDrive}
                   disabled={loading}
-                  className="apple-press flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/[0.08] bg-white text-xs font-semibold text-neutral-800 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-800 dark:text-white"
+                  className="apple-press flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/[0.08] bg-white px-3 text-xs font-semibold text-neutral-800 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-800 dark:text-white"
                 >
                   <Cloud className="h-3.5 w-3.5 text-[#007AFF]" />
                   <span>Restore from Drive</span>
@@ -310,7 +307,7 @@ export function BackupSheet({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={loading}
-                  className="apple-press flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/[0.08] bg-white text-xs font-semibold text-neutral-800 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-800 dark:text-white"
+                  className="apple-press flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/[0.08] bg-white px-3 text-xs font-semibold text-neutral-800 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-800 dark:text-white"
                 >
                   <Smartphone className="h-3.5 w-3.5 text-[#34C759]" />
                   <span>Restore from Device</span>
@@ -509,7 +506,7 @@ export function BackupSheet({
                 }
               )
             }}
-            className="apple-press flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-black/10 bg-white font-semibold text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/10 dark:bg-[#2C2C2E] dark:text-white"
+            className="apple-press flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-black/10 bg-white px-4 font-semibold text-neutral-800 shadow-sm hover:bg-neutral-50 dark:border-white/10 dark:bg-[#2C2C2E] dark:text-white"
           >
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
               <path

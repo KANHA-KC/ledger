@@ -9,7 +9,6 @@ import {
   CheckSquare,
   Trash2,
   X,
-  ArrowLeftRight,
   Paperclip,
 } from 'lucide-react'
 import type { Txn } from '../db/types'
@@ -40,7 +39,7 @@ export function EntryActionSheet({
   onDelete,
 }: EntryActionSheetProps) {
   const { t } = useTranslation()
-  const { maps, nm, lang } = useData()
+  const { maps, nm, lang, access } = useData()
 
   // Close on Escape key
   useEffect(() => {
@@ -112,7 +111,11 @@ export function EntryActionSheet({
           </div>
         </div>
 
-        {/* Action Options Group */}
+        {!access.canEdit(txn.categoryId) ? (
+          <div className="rounded-2xl border border-black/[0.04] bg-neutral-50 p-4 text-center text-sm text-neutral-600 dark:border-white/[0.06] dark:bg-[#2C2C2E]/40 dark:text-neutral-300">
+            {lang === 'hi' ? 'आप यह रजिस्टर सिर्फ़ देख सकते हैं।' : 'View only: you cannot change entries in this register.'}
+          </div>
+        ) : (
         <div className="overflow-hidden rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.08] bg-neutral-50 dark:bg-[#2C2C2E]/40 border border-black/[0.04] dark:border-white/[0.06]">
           {/* Edit Full Details */}
           <button
@@ -228,12 +231,13 @@ export function EntryActionSheet({
             </div>
           </button>
         </div>
+        )}
 
         {/* Cancel Button */}
         <button
           type="button"
           onClick={onClose}
-          className="apple-press mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-neutral-100 text-sm font-semibold text-neutral-800 dark:bg-[#2C2C2E] dark:text-neutral-200 dark:hover:bg-[#3A3A3C]"
+          className="apple-press mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-neutral-100 px-4 text-sm font-semibold text-neutral-800 dark:bg-[#2C2C2E] dark:text-neutral-200 dark:hover:bg-[#3A3A3C]"
         >
           <X className="mr-1.5 h-4 w-4" />
           {t('act.cancel') || 'Cancel'}

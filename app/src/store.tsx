@@ -8,6 +8,8 @@ import { db } from './db/db'
 import type { Account, Business, Category, LedgerLine, Party, Txn } from './db/types'
 import { computeBalances, restoreVersion, hardDelete, type Balances } from './db/ledger'
 import { BrandLoader } from './components/Brand'
+import { ACCESS_CHANGED_EVENT, buildAccess, currentMemberId, getAllGrants, refreshGrants, type Access, type AllGrants } from './lib/access'
+import { getRole, ROLE_CHANGED_EVENT } from './lib/businesses'
 
 interface Data {
   business: Business
@@ -22,6 +24,8 @@ interface Data {
   balances: Balances
   maps: { cats: Map<string, Category>; accounts: Map<string, Account>; parties: Map<string, Party> }
   lang: 'hi' | 'en'
+  /** What the current person may see and change (admins: everything). Lists above are already filtered. */
+  access: Access
   /** Localised name of anything that carries name_en / name_hi. */
   nm: (o?: { name_en: string; name_hi: string } | null) => string
 }
@@ -45,33 +49,60 @@ export function DataProvider({ business, children }: { business: Business; child
   const txns = useLiveQuery(() => db.txns.where('businessId').equals(id).toArray(), [id])
   const lines = useLiveQuery(() => db.lines.where('businessId').equals(id).toArray(), [id])
 
+  // Role + register grants of whoever is using the app in this shop.
+  const [who, setWho] = useState<{ role: ReturnType<typeof getRole>; me: string | null; grants: AllGrants } | null>(null)
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      const [me, grants] = await Promise.all([currentMemberId(business), getAllGrants(id)])
+      if (alive) setWho({ role: getRole(id), me, grants })
+    }
+    const refresh = () => { refreshGrants(business).catch(() => {}) }
+    load()
+    refresh()
+    window.addEventListener(ROLE_CHANGED_EVENT, load)
+    window.addEventListener(ACCESS_CHANGED_EVENT, load)
+    window.addEventListener('online', refresh)
+    return () => {
+      alive = false
+      window.removeEventListener(ROLE_CHANGED_EVENT, load)
+      window.removeEventListener(ACCESS_CHANGED_EVENT, load)
+      window.removeEventListener('online', refresh)
+    }
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const value = useMemo<Data | null>(() => {
-    if (!accountsRaw || !categoriesRaw || !parties || !txns || !lines) return null
+    if (!accountsRaw || !categoriesRaw || !parties || !txns || !lines || !who) return null
     const KIND = ['cash', 'upi', 'bank', 'receivable', 'payable', 'stock', 'asset', 'loan', 'income', 'expense', 'equity']
     const accounts = [...accountsRaw].sort((a, b) => KIND.indexOf(a.kind) - KIND.indexOf(b.kind))
-    const sorted = [...txns].sort((a, b) => (a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date)))
-    const activeCategories = categoriesRaw.filter((c) => !c.deletedAt)
-    const deletedCategories = categoriesRaw.filter((c) => !!c.deletedAt)
+    const access = buildAccess(who.role, who.me ? who.grants[who.me] : undefined, new Map(categoriesRaw.map((c) => [c.id, c])))
+    // Members only get the registers shared with them (and those registers' entries).
+    const visibleCats = access.isAdmin ? categoriesRaw : categoriesRaw.filter((c) => access.canView(c.id))
+    const visibleTxns = access.isAdmin ? txns : txns.filter((t) => access.canView(t.categoryId))
+    const sorted = [...visibleTxns].sort((a, b) => (a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date)))
+    const activeCategories = visibleCats.filter((c) => !c.deletedAt)
+    const deletedCategories = visibleCats.filter((c) => !!c.deletedAt)
     return {
       business: liveBusiness,
       accounts,
       categories: activeCategories,
       deletedCategories,
-      allCategories: categoriesRaw,
+      allCategories: visibleCats,
       parties,
       txns: sorted,
       live: sorted.filter((t) => !t.deletedAt),
       lines,
       balances: computeBalances(accounts, lines),
       maps: {
-        cats: new Map(categoriesRaw.map((c) => [c.id, c])),
+        cats: new Map(visibleCats.map((c) => [c.id, c])),
         accounts: new Map(accounts.map((a) => [a.id, a])),
         parties: new Map(parties.map((p) => [p.id, p])),
       },
+      access,
       lang,
       nm: (o) => (o ? (lang === 'hi' ? o.name_hi : o.name_en) : ''),
     }
-  }, [liveBusiness, accountsRaw, categoriesRaw, parties, txns, lines, lang])
+  }, [liveBusiness, accountsRaw, categoriesRaw, parties, txns, lines, lang, who])
 
   if (!value) {
     return (
@@ -91,11 +122,13 @@ export interface ToastState {
   tone?: 'ok' | 'info'
 }
 
-const ToastCtx = createContext<{
+type ToastFn = {
   (t: Omit<ToastState, 'id'>): void
   toast?: ToastState | null
   dismissToast?: () => void
-}>((() => {}) as any)
+}
+
+const ToastCtx = createContext<ToastFn>((() => {}) as ToastFn)
 
 export const useToast = () => useContext(ToastCtx)
 
@@ -119,7 +152,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <ToastCtx.Provider value={show as any}>
+    <ToastCtx.Provider value={show as ToastFn}>
       {children}
       {toast && (
         <div

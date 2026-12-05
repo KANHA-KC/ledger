@@ -22,7 +22,7 @@ export function AppleTabBar() {
   const pathname = usePathname()
   const router = useRouter()
   const { t } = useTranslation()
-  const { maps } = useData()
+  const { maps, access } = useData()
   const [showAddMenu, setShowAddMenu] = useState(false)
   const [showRegisters, setShowRegisters] = useState(false)
 
@@ -37,7 +37,8 @@ export function AppleTabBar() {
     }
   }
   const activeCat = activeCatId ? maps.cats.get(activeCatId) : undefined
-  const scopedCat = activeCat && !activeCat.deletedAt ? activeCat : undefined
+  // Quick add jumps into the open register only if this person may add entries there.
+  const scopedCat = activeCat && !activeCat.deletedAt && access.canEdit(activeCat.id) ? activeCat : undefined
   const addHref = (dir: 'in' | 'out') =>
     scopedCat?.direction === dir ? `/add/${dir}?cat=${encodeURIComponent(scopedCat.id)}` : `/add/${dir}`
 
@@ -80,19 +81,19 @@ export function AppleTabBar() {
         <BusinessSwitcher variant="sidebar" />
 
         {/* Quick Add Buttons on Desktop */}
-        <div className="mb-6 grid grid-cols-2 gap-2">
+        <div className={access.canWriteAny ? 'mb-6 grid grid-cols-2 gap-2' : 'hidden'}>
           <button
             onClick={() => router.push(addHref('in'))}
-            className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#34C759] text-sm font-bold text-white shadow-sm"
+            className="apple-press flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#34C759] px-3 text-[13px] font-bold text-white shadow-sm"
           >
-            <ArrowDownLeft className="h-4 w-4 stroke-[2.5]" />
+            <ArrowDownLeft className="h-4 w-4 shrink-0 stroke-[2.5]" />
             <span>{t('act.in') || 'Money In'}</span>
           </button>
           <button
             onClick={() => router.push(addHref('out'))}
-            className="apple-press flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#FF3B30] text-sm font-bold text-white shadow-sm"
+            className="apple-press flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#FF3B30] px-3 text-[13px] font-bold text-white shadow-sm"
           >
-            <ArrowUpRight className="h-4 w-4 stroke-[2.5]" />
+            <ArrowUpRight className="h-4 w-4 shrink-0 stroke-[2.5]" />
             <span>{t('act.out') || 'Money Out'}</span>
           </button>
         </div>
@@ -201,7 +202,7 @@ export function AppleTabBar() {
           </nav>
 
           {/* Separate Quick Add Floating Button (right, outside the dock) */}
-          <button
+          {access.canWriteAny && <button
             onClick={() => {
               setShowRegisters(false)
               if (scopedCat) {
@@ -221,7 +222,7 @@ export function AppleTabBar() {
                 showAddMenu ? 'rotate-45' : ''
               }`}
             />
-          </button>
+          </button>}
       </div>
 
       {/* Mobile Bottom Drawer for Registers */}
@@ -285,7 +286,7 @@ export function AppleTabBar() {
 
             <button
               onClick={() => setShowAddMenu(false)}
-              className="apple-press mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-neutral-100 text-sm font-semibold text-neutral-800 dark:bg-[#2C2C2E] dark:text-neutral-200 dark:hover:bg-[#3A3A3C]"
+              className="apple-press mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-neutral-100 px-4 text-sm font-semibold text-neutral-800 dark:bg-[#2C2C2E] dark:text-neutral-200 dark:hover:bg-[#3A3A3C]"
             >
               <X className="mr-1.5 h-4 w-4" /> Cancel
             </button>

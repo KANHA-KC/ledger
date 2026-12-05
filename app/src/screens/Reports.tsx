@@ -9,8 +9,6 @@ import {
   Printer,
   FileSpreadsheet,
   MessageCircle,
-  BarChart3,
-  Download,
   ArrowDownLeft,
   ArrowUpRight,
 } from 'lucide-react'
@@ -19,9 +17,9 @@ import { isCashIn, isCashOut } from '../db/ledger'
 import { addMonthsISO, endOfMonthISO, formatMonth, money, startOfMonthISO, todayISO } from '../lib/format'
 import { filterHref } from '../lib/filters'
 import { download, printHTML, shareText, toCSV } from '../lib/export'
-import { BackButton, Btn, Card, CatIcon, Chip, Heading, Money } from '../components/ui'
+import { BackButton, CatIcon, Money } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
-import { downloadEntriesCSV, entriesTable } from './reportUtils'
+import { entriesTable } from './reportUtils'
 
 export function Reports() {
   const { t } = useTranslation()

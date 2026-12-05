@@ -6,8 +6,6 @@ import {
   RotateCcw,
   Trash2,
   Clock,
-  ArrowDownLeft,
-  ArrowUpRight,
   RefreshCw,
   Search,
   X,
@@ -18,13 +16,8 @@ import {
   ArrowDown,
   Table as TableIcon,
   LayoutList,
-  Check,
-  CheckSquare,
-  Square,
-  Filter,
   Tag,
   CreditCard,
-  AlertTriangle,
 } from 'lucide-react'
 import { AppIcon } from '../components/AppIcon'
 import { useData, useToast } from '../store'
@@ -32,7 +25,7 @@ import { undelete, hardDelete, undeleteCategory, hardDeleteCategory } from '../d
 import { syncOrphanedCategoriesToBin } from '../db/seed'
 import { addDaysISO, daysBetween, formatDate, money, todayISO } from '../lib/format'
 import { download, printHTML, toCSV } from '../lib/export'
-import { BackButton, CatIcon, Empty, Money, Confirm, Btn } from '../components/ui'
+import { BackButton, CatIcon, Empty, Money, Confirm } from '../components/ui'
 import type { Category, Txn } from '../db/types'
 import { TranslitInput } from '../components/TranslitInput'
 import { matches } from '../lib/translit'

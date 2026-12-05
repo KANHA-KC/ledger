@@ -8,9 +8,8 @@
  * 5. Automatic scheduled backups (Daily / Weekly / Monthly) + On-demand manual backups
  */
 
-import { db, getSetting, setSetting, uuid } from '../db/db'
+import { db, getSetting, setSetting } from '../db/db'
 import { download } from './export'
-import { todayISO } from './format'
 
 export interface BackupMetadata {
   version: number
@@ -145,7 +144,7 @@ export async function decryptData(
     )
     const dec = new TextDecoder()
     return dec.decode(plainBuffer)
-  } catch (err) {
+  } catch {
     throw new Error('INVALID_PASSPHRASE')
   }
 }
@@ -274,9 +273,24 @@ export const GOOGLE_DRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive
 /**
  * 1-Tap Google Identity Services (GIS) OAuth Token Client for Drive appDataFolder.
  */
+type GoogleWindow = Window & {
+  google?: {
+    accounts?: {
+      oauth2?: {
+        initTokenClient: (config: {
+          client_id: string
+          scope: string
+          callback: (res: { access_token?: string; error?: string } | null) => void
+          error_callback: (err: unknown) => void
+        }) => { requestAccessToken: (opts: { prompt: string }) => void }
+      }
+    }
+  }
+}
+
 export function initGoogleDriveAuth(
   onSuccess: (accessToken: string, email?: string) => void,
-  onError?: (err: any) => void
+  onError?: (err: unknown) => void
 ) {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
   if (!clientId || typeof window === 'undefined') {
@@ -286,7 +300,7 @@ export function initGoogleDriveAuth(
 
   const loadGsiScript = () => {
     return new Promise<void>((resolve, reject) => {
-      if ((window as any).google?.accounts?.oauth2) {
+      if ((window as GoogleWindow).google?.accounts?.oauth2) {
         resolve()
         return
       }
@@ -308,7 +322,7 @@ export function initGoogleDriveAuth(
 
   loadGsiScript()
     .then(() => {
-      const google = (window as any).google
+      const google = (window as GoogleWindow).google
       if (!google?.accounts?.oauth2) {
         onError?.('GIS_NOT_LOADED')
         return
@@ -316,7 +330,7 @@ export function initGoogleDriveAuth(
       const client = google.accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: 'https://www.googleapis.com/auth/drive.appdata email profile',
-        callback: async (res: any) => {
+        callback: async (res) => {
           if (res && res.access_token) {
             let email = ''
             try {
@@ -335,7 +349,7 @@ export function initGoogleDriveAuth(
             onError?.(res?.error || 'TOKEN_FAILED')
           }
         },
-        error_callback: (err: any) => {
+        error_callback: (err) => {
           onError?.(err)
         },
       })

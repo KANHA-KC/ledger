@@ -4,16 +4,16 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from '../lib/navigation'
-import { Plus, Edit3, ArrowLeftRight, Eye, EyeOff, Trash2, Check, ChevronRight, AlertTriangle, Search, X } from 'lucide-react'
+import { Plus, Edit3, Trash2, Check, ChevronRight, AlertTriangle, Search } from 'lucide-react'
 import { filterHref } from '../lib/filters'
 import { db, uuid } from '../db/db'
 import { saveTxn, softDeleteCategory, undeleteCategory } from '../db/ledger'
 import { markDirty } from '../lib/sync'
-import type { Category, Direction, Account, Party } from '../db/types'
-import { ICONS, PALETTE } from '../db/seed'
+import type { Category, Direction } from '../db/types'
+import { ICONS } from '../db/seed'
 import { useData, useToast } from '../store'
 import { hasDevanagari, toDevanagari, toRoman } from '../lib/translit'
-import { BackButton, Btn, CatIcon, Chip, Confirm, Field, Sheet, cx } from '../components/ui'
+import { BackButton, Btn, CatIcon, Chip, Confirm, Field, Sheet } from '../components/ui'
 import { FieldsEditor } from '../components/CustomFields'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { TranslitInput } from '../components/TranslitInput'
@@ -26,7 +26,7 @@ export function Categories() {
   const [edit, setEdit] = useState<Category | 'new' | null>(null)
   const { t } = useTranslation()
   const [sp] = useSearchParams()
-  const { categories, nm, business, txns, accounts, parties } = useData()
+  const { categories, nm, business, txns, access } = useData()
   const toast = useToast()
   const initialDir = sp?.get('dir') === 'out' ? 'out' : 'in'
   const [dir, setDir] = useState<Direction>(initialDir)
@@ -39,9 +39,10 @@ export function Categories() {
     if (d === 'in' || d === 'out') {
       setDir(d)
     }
-    if (sp?.get('add') === '1') setEdit('new') // opened from "Add register" in the menu
+    if (sp?.get('add') === '1' && access.isAdmin) setEdit('new') // opened from "Add register" in the menu
     const editId = sp?.get('edit') // opened from "Add or change fields" in the entry form
-    const target = editId ? categories.find((c) => c.id === editId) : undefined
+    const found = editId ? categories.find((c) => c.id === editId) : undefined
+    const target = found && access.canEditFields(found.parentId ?? found.id) ? found : undefined
     if (target) {
       setDir(target.direction)
       setEdit(target)
@@ -165,10 +166,12 @@ export function Categories() {
             <h1 className="apple-large-title text-neutral-900 dark:text-white">
               {t('cat.title') || 'Registers'}
             </h1>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">Organize your Money In and Money Out categories</p>
+            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+              {access.isAdmin ? 'Organize your Money In and Money Out categories' : 'Registers shared with you'}
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className={access.isAdmin ? 'flex items-center gap-2' : 'hidden'}>
           <button
             type="button"
             onClick={() => setEdit('new')}
@@ -222,7 +225,7 @@ export function Categories() {
               <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
                 {search ? `No category matching "${search}" in ${dir === 'in' ? 'Money In' : 'Money Out'}` : 'No registers in this section yet'}
               </p>
-              {!search && (
+              {!search && access.isAdmin && (
                 <button
                   type="button"
                   onClick={() => setEdit('new')}
@@ -294,7 +297,7 @@ export function Categories() {
                   <ChevronRight className="h-4 w-4 text-neutral-300 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all dark:text-neutral-600 dark:group-hover:text-neutral-400 shrink-0" />
                 </Link>
                 <div className="flex items-center gap-1 shrink-0 ml-2">
-                  <button
+                  {access.canEditFields(c.parentId ?? c.id) && <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
@@ -305,8 +308,8 @@ export function Categories() {
                     title={t('act.edit') || 'Edit'}
                   >
                     <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
+                  </button>}
+                  {access.isAdmin && <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
@@ -317,7 +320,7 @@ export function Categories() {
                     title={t('cat.delete') || 'Delete'}
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </button>}
                 </div>
               </div>
             ))
@@ -328,12 +331,11 @@ export function Categories() {
       {edit && (
         <CategoryEditor
           key={edit === 'new' ? 'new' : edit.id}
+          fieldsOnly={!access.isAdmin}
           cat={edit === 'new' ? null : edit}
           dir={dir}
           parents={parents.filter((p) => edit === 'new' || p.id !== edit.id)}
           siblings={list.filter((c) => edit !== 'new' && c.id !== edit.id)}
-          accounts={accounts}
-          parties={parties}
           onClose={() => {
             setEdit(null)
             if (fromAdd) router.back()
@@ -517,21 +519,20 @@ function CategoryEditor({
   dir,
   parents,
   siblings,
-  accounts,
-  parties,
   onClose,
   onDelete,
   onSave,
   onMerge,
   businessId,
   sort,
+  fieldsOnly,
 }: {
+  /** Editor of this register (not an admin): only its entry-form fields can change. */
+  fieldsOnly?: boolean
   cat: Category | null
   dir: Direction
   parents: Category[]
   siblings: Category[]
-  accounts: Account[]
-  parties: Party[]
   onClose: () => void
   onDelete?: (c: Category) => void
   onSave: (c: Category) => void
@@ -545,7 +546,7 @@ function CategoryEditor({
     cat ? (i18n.language === 'hi' ? cat.name_hi : cat.name_en) : ''
   )
   const [icon, setIcon] = useState(cat?.icon ?? ICONS[0])
-  const [color, setColor] = useState(cat?.color ?? '#007AFF')
+  const color = cat?.color ?? '#007AFF'
   const [parentId, setParentId] = useState<string | null>(cat?.parentId ?? null)
   const [fields, setFields] = useState(cat?.fields ?? [])
   const [mergeTo, setMergeTo] = useState<Category | null>(null)
@@ -586,7 +587,7 @@ function CategoryEditor({
       widthCls="md:w-[560px]"
       footer={
         <div className="grid grid-cols-2 gap-2.5">
-          {cat ? (
+          {cat && !fieldsOnly ? (
             <Btn tone="ghost" onClick={() => save(!cat.hidden)}>
               {cat.hidden ? t('cat.show') || 'Unhide' : t('cat.hide') || 'Hide'}
             </Btn>
@@ -606,6 +607,13 @@ function CategoryEditor({
           <CatIcon icon={icon} color={color} size="lg" />
         </div>
 
+        {fieldsOnly ? (
+          <p className="rounded-xl bg-neutral-100 p-3 text-center text-xs text-neutral-500 dark:bg-neutral-800">
+            {i18n.language === 'hi'
+              ? 'आप इस रजिस्टर के एडिटर हैं: आप इसके फ़ील्ड बदल सकते हैं। नाम, आइकन और हटाना सिर्फ़ एडमिन के लिए है।'
+              : 'You are an Editor of this register: you can change its fields. Name, icon and deleting are for admins.'}
+          </p>
+        ) : (<>
         <Field label={t('cat.name') || 'Register Name'}>
           <TranslitInput value={name} onChange={setName} autoFocus={!cat} />
         </Field>
@@ -646,6 +654,7 @@ function CategoryEditor({
             ))}
           </div>
         </Field>
+        </>)}
 
         <div id="entry-fields" className="border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
           <div className="mb-2">
@@ -661,7 +670,7 @@ function CategoryEditor({
           <FieldsEditor value={fields} onChange={setFields} hi={i18n.language === 'hi'} />
         </div>
 
-        {cat && (
+        {cat && !fieldsOnly && (
           <div className="border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
             <button
               type="button"
@@ -682,7 +691,7 @@ function CategoryEditor({
           </div>
         )}
 
-        {cat && (
+        {cat && !fieldsOnly && (
           <div className="space-y-2 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
             <button
               type="button"

@@ -21,7 +21,7 @@ type SortKey = 'date' | 'amount'
 
 export function CategoryDetail() {
   const { id } = useParams<{ id: string }>()
-  const { categories, maps, live, nm, lang } = useData()
+  const { categories, maps, live, nm, lang, access } = useData()
   const navigate = useNavigate()
   const [period, setPeriod] = useState<PeriodKey>('toDate')
   const [q, setQ] = useState('')
@@ -155,7 +155,7 @@ export function CategoryDetail() {
       {rows.length === 0 ? (
         <div className="apple-card p-8 text-center text-sm text-neutral-500">
           {hi ? 'इस अवधि में कोई एंट्री नहीं' : 'No entries in this period'}
-          <div className="mt-3">
+          <div className={access.canEdit(cat.id) ? 'mt-3' : 'hidden'}>
             <Link href={`/add/${cat.direction}?cat=${encodeURIComponent(cat.id)}`} className="font-semibold text-[#007AFF]">
               + {hi ? 'नई एंट्री' : 'Add entry'}
             </Link>

@@ -7,6 +7,7 @@ import type {
   LedgerLine,
   OutboxAction,
   OutboxItem,
+  OutboxPayload,
   OutboxTable,
   Party,
   Photo,
@@ -97,7 +98,7 @@ export async function queueOutbox(
   table: OutboxTable,
   action: OutboxAction,
   businessId: string,
-  payload: any
+  payload: OutboxPayload
 ) {
   try {
     const item: OutboxItem = {

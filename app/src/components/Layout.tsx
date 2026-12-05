@@ -35,7 +35,10 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-[#F2F2F7] text-neutral-900 antialiased dark:bg-black dark:text-white">
       {/* Full-Width Sticky Translucent Header */}
-      <AppleHeader subtitle={t('app.name') || 'RegisterBook'} />
+      <AppleHeader
+        subtitle={t('app.name') || 'RegisterBook'}
+        showBack={loc.pathname.startsWith('/team')}
+      />
 
       {/* Drawer + Main Content Row */}
       <div className="flex min-w-0 flex-1 flex-col md:flex-row">

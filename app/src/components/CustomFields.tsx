@@ -137,7 +137,7 @@ export function FieldsEditor({
       <button
         type="button"
         onClick={() => onChange([...value, { id: uuid(), label: '', type: 'text' }])}
-        className="apple-press flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#007AFF]/50 text-sm font-semibold text-[#007AFF] hover:bg-[#007AFF]/5"
+        className="apple-press flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#007AFF]/50 px-4 text-sm font-semibold text-[#007AFF] hover:bg-[#007AFF]/5"
       >
         <Plus className="h-4 w-4" /> {hi ? 'फ़ील्ड जोड़ें' : 'Add field'}
       </button>

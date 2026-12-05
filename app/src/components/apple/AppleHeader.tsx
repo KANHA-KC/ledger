@@ -9,6 +9,7 @@ import { getSyncState, syncEnabled } from '../../lib/sync'
 import { setLanguage } from '../../i18n'
 import { useData } from '../../store'
 import { BusinessSwitcher } from '../BusinessSwitcher'
+import { BrandMark } from '../Brand'
 import { fetchCurrentProfile, isCloudEnabled } from '../../lib/supabase'
 import { readStoredAvatar, readStoredUserName, writeLocalProfile } from '../../lib/avatar'
 
@@ -87,8 +88,10 @@ export function AppleHeader({
   const handleBack = () => {
     if (onBack) {
       onBack()
-    } else {
+    } else if (typeof window !== 'undefined' && window.history.length > 1) {
       router.back()
+    } else {
+      router.push('/more')
     }
   }
 
@@ -98,26 +101,31 @@ export function AppleHeader({
   const avatarInitial = (userName.trim() || businessName.trim()).charAt(0).toUpperCase() || 'D'
 
   return (
-    <header
-      className={`sticky top-0 z-30 w-full border-b border-black/[0.05] bg-white/80 backdrop-blur-2xl transition-colors dark:border-white/[0.08] dark:bg-black/80 ${
-        largeTitle ? 'min-h-14 md:min-h-16' : 'h-14 md:h-16'
-      }`}
-    >
-      <div className={`flex w-full items-center justify-between gap-3 px-4 md:px-6 ${largeTitle ? 'h-14 md:h-16' : 'h-full'}`}>
-        {/* Left item: Brand + Factory/Business name across desktop & mobile */}
+    <header className="sticky top-0 z-30 w-full border-b border-black/[0.05] bg-white/80 pt-[env(safe-area-inset-top,0px)] backdrop-blur-2xl transition-colors dark:border-white/[0.08] dark:bg-black/80">
+      <div className="flex h-14 w-full items-center justify-between gap-3 px-4 md:h-16 md:px-6">
+        {/* Left item: Optional Back button + Brand + Factory/Business name */}
         <div className="flex min-w-0 items-center gap-2">
-          {showBack ? (
+          {showBack && (
             <button
+              type="button"
               onClick={handleBack}
-              aria-label="Back"
-              className="apple-press -ml-1 flex h-10 items-center gap-1 rounded-full px-2 text-[#007AFF] hover:bg-neutral-100 dark:text-[#0A84FF] dark:hover:bg-neutral-800"
+              aria-label={t('act.back') || 'Back'}
+              title={t('act.back') || 'Back'}
+              className="apple-press -ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#007AFF] hover:bg-neutral-100 dark:text-[#0A84FF] dark:hover:bg-neutral-800"
             >
-              <ChevronLeft className="h-6 w-6 stroke-[2.5]" />
-              <span className="text-base font-medium">{t('act.cancel') || 'Back'}</span>
+              <ChevronLeft className="h-5 w-5 stroke-[2.5]" />
             </button>
-          ) : (
-            <BusinessSwitcher variant="header" />
           )}
+          <Link
+            href="/"
+            className="apple-press hidden items-center rounded-xl focus:outline-none md:flex"
+            aria-label="RegisterBook Home"
+          >
+            <BrandMark size={32} />
+          </Link>
+          <div className="min-w-0 md:hidden">
+            <BusinessSwitcher variant="header" />
+          </div>
         </div>
 
         {/* Right side items: Offline status, Language Switcher, and Profile Section */}
@@ -143,15 +151,16 @@ export function AppleHeader({
             </div>
           ) : null}
 
-          {/* Language Switcher pill */}
+          {/* Language Switcher pill (icon-only on mobile) */}
           <button
             onClick={toggleLang}
             type="button"
-            className="apple-press flex h-8 items-center gap-1.5 rounded-full border border-black/[0.08] bg-neutral-100/80 px-2.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-200 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-neutral-200 dark:hover:bg-[#3A3A3C]"
+            className="apple-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-neutral-100/80 text-xs font-semibold text-neutral-800 hover:bg-neutral-200 dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-neutral-200 dark:hover:bg-[#3A3A3C] sm:w-auto sm:gap-1.5 sm:px-3"
             title="Toggle Hindi / English"
+            aria-label="Toggle Hindi / English"
           >
-            <Globe className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
-            <span>{currentLang === 'hi' ? 'English' : 'हिंदी'}</span>
+            <Globe className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">{currentLang === 'hi' ? 'English' : 'हिंदी'}</span>
           </button>
 
           {/* Profile avatar, top right on every screen size */}

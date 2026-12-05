@@ -14,7 +14,7 @@ export function AppLink({
   href?: string
   children: React.ReactNode
   className?: string
-  [key: string]: any
+  [key: string]: unknown
 }) {
   const target = href || to || '/'
   return (

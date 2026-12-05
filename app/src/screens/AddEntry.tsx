@@ -20,7 +20,7 @@ import { PartyPicker, resolveOrCreateParty } from '../components/PartyPicker'
 import { TranslitInput } from '../components/TranslitInput'
 import { BackButton, CatIcon, Confirm, cx } from '../components/ui'
 import { AppleDatePicker } from '../components/apple/AppleDatePicker'
-import { AttachBox, FieldInput, fieldsFor, formBoxCls, formLabelCls, isAttachment } from '../components/CustomFields'
+import { AttachBox, FieldInput, fieldsFor, formLabelCls, isAttachment } from '../components/CustomFields'
 import { money, todayISO, addDaysISO, goBack } from '../lib/format'
 import { evaluateAmountExpr, sanitizeAmountExpr } from '../lib/calc'
 import { touchRecentRegister } from '../lib/recentRegisters'
@@ -33,7 +33,7 @@ export function AddEntry() {
   const [sp] = useSearchParams()
   const nav = useNavigate()
   const toast = useToast()
-  const { business, categories, accounts, txns, nm, lang, maps } = useData()
+  const { business, categories, accounts, txns, nm, lang, maps, access } = useData()
   const editId = sp.get('edit')
   const editing = editId ? txns.find((x) => x.id === editId) : undefined
 
@@ -44,7 +44,11 @@ export function AddEntry() {
   )
   const [dir, setDir] = useState<Direction>((editing?.direction as Direction) ?? urlDir)
   const [amount, setAmount] = useState(editing ? String(editing.amount / 100) : sp.get('amount') ?? draft?.amount ?? '')
-  const [catId, setCatId] = useState<string | null>(editing?.categoryId ?? sp.get('cat') ?? draft?.catId ?? null)
+  const [catId, setCatId] = useState<string | null>(() => {
+    const c = editing?.categoryId ?? sp.get('cat') ?? draft?.catId ?? null
+    // Members can only pick registers they are Editor of.
+    return c && !editing && !access.canEdit(c) ? null : c
+  })
   const [note, setNote] = useState(editing?.note ?? draft?.note ?? '')
   const initialPartyId = editing?.partyId ?? sp.get('party') ?? draft?.partyId ?? null
   const [partyId, setPartyId] = useState<string | null>(initialPartyId)
@@ -101,6 +105,7 @@ export function AddEntry() {
     // Same list as the side menu: no hidden ones, no built-in udhaar / owner's-cash categories
     // (those are still allowed when an entry already uses one, e.g. opened from the Udhaar screen).
     .filter((c) => c.direction === dir && ((!c.hidden && !isSystemCategory(c)) || c.id === catId))
+    .filter((c) => access.canEdit(c.id))
     .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.sort - b.sort)
   const cat = catId ? maps.cats.get(catId) : undefined
   const calc = useMemo(() => evaluateAmountExpr(amount), [amount])
@@ -406,6 +411,23 @@ export function AddEntry() {
     </div>
   )
 
+  // View-only people (or an entry in a register they can only view) cannot use this form.
+  if (!access.canWriteAny || (editing && !access.canEdit(editing.categoryId))) {
+    return (
+      <div className="w-full space-y-4">
+        <div className="flex items-center gap-3">
+          <BackButton onClick={() => goBack(nav)} label={t('act.back') || 'Back'} />
+          <h1 className="apple-headline text-neutral-900 dark:text-white">{hi ? 'सिर्फ़ देखने की अनुमति' : 'View only'}</h1>
+        </div>
+        <div className="apple-card p-5 text-sm text-neutral-600 dark:text-neutral-300">
+          {editing
+            ? hi ? 'आप इस रजिस्टर को सिर्फ़ देख सकते हैं, बदल नहीं सकते।' : 'You can view this register but not change its entries.'
+            : hi ? 'आपको किसी रजिस्टर में एंट्री जोड़ने की अनुमति नहीं है। अपने एडमिन से कहें।' : 'You are not an Editor of any register yet. Ask your admin.'}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="w-full space-y-4 pb-24 md:pb-0">
       {header}
@@ -417,14 +439,22 @@ export function AddEntry() {
           <h2 className="apple-headline text-neutral-900 dark:text-white">
             {t('add.pickCategory') || 'Select Register'}
           </h2>
-          <button
-            type="button"
-            onClick={() => nav(`/categories?dir=${dir}&from=add`)}
-            className="apple-press text-xs font-semibold text-[#007AFF] hover:underline"
-          >
-            {t('add.moreCategories') || 'Manage'} →
-          </button>
+          {access.isAdmin && (
+            <button
+              type="button"
+              onClick={() => nav(`/categories?dir=${dir}&from=add`)}
+              className="apple-press text-xs font-semibold text-[#007AFF] hover:underline"
+            >
+              {t('add.moreCategories') || 'Manage'} →
+            </button>
+          )}
         </div>
+
+        {!access.isAdmin && cats.length === 0 && (
+          <p className="rounded-xl bg-neutral-100 p-3 text-center text-xs text-neutral-500 dark:bg-neutral-800">
+            {hi ? 'यहाँ कोई रजिस्टर नहीं जिसमें आप एंट्री जोड़ सकें।' : 'No register here that you can add entries to.'}
+          </p>
+        )}
 
         {/* Category Grid */}
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
@@ -451,7 +481,7 @@ export function AddEntry() {
               </button>
             )
           })}
-          <button
+          {access.isAdmin && <button
             type="button"
             onClick={() => nav(`/categories?dir=${dir}&add=1&from=add`)}
             className="apple-press flex min-h-[100px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#007AFF]/40 p-3 text-[#007AFF] hover:bg-[#007AFF]/5 dark:text-[#0A84FF]"
@@ -460,7 +490,7 @@ export function AddEntry() {
               <Plus className="h-5 w-5 stroke-[2.2]" />
             </span>
             <span className="line-clamp-2 w-full text-center text-xs font-semibold leading-snug">{t('cat.new')}</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -534,9 +564,9 @@ export function AddEntry() {
           </div>
 
           <div className="px-4 pb-4 sm:px-5">
-            <Link href={`/categories?edit=${cat.parentId && !(cat.fields ?? []).length && fieldList.length ? cat.parentId : cat.id}&from=add`} className="text-xs font-semibold text-[#007AFF] hover:underline">
+            {access.canEditFields(cat.parentId ?? cat.id) && <Link href={`/categories?edit=${cat.parentId && !(cat.fields ?? []).length && fieldList.length ? cat.parentId : cat.id}&from=add`} className="text-xs font-semibold text-[#007AFF] hover:underline">
               ⚙︎ {hi ? 'इस फ़ॉर्म में फ़ील्ड जोड़ें / बदलें' : 'Add or change fields in this form'}
-            </Link>
+            </Link>}
             {editing && editing.history.length > 0 && (
               <p className="mt-2 flex items-center text-xs text-neutral-400">
                 <Pencil className="mr-1 inline h-3 w-3" /> {t('add.history', { count: editing.history.length })}
@@ -552,7 +582,7 @@ export function AddEntry() {
         <div className="mt-4">
           <button
             type="button"
-            className="apple-press flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-[#FF3B30] hover:bg-rose-50 dark:hover:bg-rose-950/20"
+            className="apple-press flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-[#FF3B30] hover:bg-rose-50 dark:hover:bg-rose-950/20"
             onClick={() => setAskDelete(true)}
           >
             <Trash2 className="h-4 w-4" />
