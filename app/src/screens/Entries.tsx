@@ -37,7 +37,7 @@ import { AppleDatePicker } from '../components/apple/AppleDatePicker'
 import { EntryActionSheet, QuickRenameModal } from '../components/EntryActionSheet'
 import { isSystemCategory } from '../components/CategoryNav'
 
-type SortField = 'date' | 'category' | 'note' | 'amount'
+type SortField = 'date' | 'category' | 'person' | 'note' | 'amount'
 type SortDir = 'asc' | 'desc'
 
 export function Entries() {
@@ -93,10 +93,12 @@ export function Entries() {
         const cA = a.categoryId ? (nm(maps.cats.get(a.categoryId)) || '') : ''
         const cB = b.categoryId ? (nm(maps.cats.get(b.categoryId)) || '') : ''
         diff = cA.localeCompare(cB)
+      } else if (sortField === 'person') {
+        const pA = (a.partyId ? maps.parties.get(a.partyId)?.name : '') ?? ''
+        const pB = (b.partyId ? maps.parties.get(b.partyId)?.name : '') ?? ''
+        diff = pA.localeCompare(pB)
       } else if (sortField === 'note') {
-        const nA = (a.note || maps.parties.get(a.partyId ?? '')?.name || '').toLowerCase()
-        const nB = (b.note || maps.parties.get(b.partyId ?? '')?.name || '').toLowerCase()
-        diff = nA.localeCompare(nB)
+        diff = (a.note || '').localeCompare(b.note || '')
       }
       return sortDir === 'asc' ? diff : -diff
     })
@@ -631,7 +633,19 @@ export function Entries() {
                     </button>
                   </th>
 
-                  {/* Note / Person Column (Sortable) */}
+                  {/* Person Column (Sortable) */}
+                  <th className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('person')}
+                      className="group flex items-center text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] hover:text-neutral-900 dark:hover:text-white"
+                    >
+                      <span>{t('add.party') || (lang === 'hi' ? 'व्यक्ति' : 'Person')}</span>
+                      {renderSortIndicator('person')}
+                    </button>
+                  </th>
+
+                  {/* Note Column (Sortable) */}
                   <th className="px-4 py-3">
                     <button
                       type="button"
@@ -721,24 +735,30 @@ export function Entries() {
                         </div>
                       </td>
 
-                      {/* Note / Details / Person */}
+                      {/* Person */}
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {p ? (
+                          <span className="inline-flex items-center text-xs font-semibold text-amber-800 dark:text-amber-400 bg-amber-500/10 rounded px-2 py-0.5">
+                            {p.name.replace(/\s*\([^)]*\)$/, '').trim()}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-neutral-400">—</span>
+                        )}
+                      </td>
+
+                      {/* Note / Details */}
                       <td className="px-4 py-3">
-                        <div className="flex flex-col gap-0.5 max-w-[280px]">
-                          {x.note && (
+                        <div className="flex items-center gap-1.5 max-w-[280px]">
+                          {x.note ? (
                             <span className="truncate text-xs font-medium text-neutral-800 dark:text-neutral-200">
                               {x.note}
                             </span>
+                          ) : !x.photoId ? (
+                            <span className="text-xs text-neutral-400">—</span>
+                          ) : null}
+                          {x.photoId && (
+                            <Paperclip className="h-3 w-3 shrink-0 text-[#8E8E93] dark:text-[#A1A1A6]" />
                           )}
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {p && (
-                              <span className="inline-flex items-center text-[11px] font-semibold text-amber-800 dark:text-amber-400 bg-amber-500/10 rounded px-1.5 py-0.2">
-                                <span>{p.name.replace(/\s*\([^)]*\)$/, '').trim()}</span>
-                              </span>
-                            )}
-                            {x.photoId && (
-                              <Paperclip className="h-3 w-3 text-[#8E8E93] dark:text-[#A1A1A6]" />
-                            )}
-                          </div>
                         </div>
                       </td>
 

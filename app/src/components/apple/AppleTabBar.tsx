@@ -99,8 +99,8 @@ export function AppleTabBar() {
         </div>
 
         {/* Navigation Links */}
-        <div className="flex flex-1 flex-col gap-1 overflow-y-auto">
-          <div className="px-2 text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">
+        <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+          <div className="shrink-0 px-2 text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">
             Menu
           </div>
           {sidebarItems.map((item) => {
@@ -110,19 +110,19 @@ export function AppleTabBar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`apple-press flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
+                className={`apple-press flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
                   active
                     ? 'bg-[#007AFF] text-white shadow-sm'
                     : 'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#2C2C2E]'
                 }`}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-[#8E8E93] dark:text-[#A1A1A6]'}`} />
-                <span>{item.label}</span>
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-[#8E8E93] dark:text-[#A1A1A6]'}`} />
+                <span className="truncate">{item.label}</span>
               </Link>
             )
           })}
 
-          <div className="mb-1 mt-5 flex items-center justify-between px-2 text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">
+          <div className="mb-1 mt-5 flex shrink-0 items-center justify-between px-2 text-[11px] font-semibold text-[#8E8E93] dark:text-[#A1A1A6]">
             <span>{t('nav.categories') || 'Registers'}</span>
             <Link href="/categories" className="text-[#007AFF] dark:text-[#0A84FF]">Edit</Link>
           </div>
