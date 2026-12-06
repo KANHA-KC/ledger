@@ -10,7 +10,6 @@ import { db, uuid } from '../db/db'
 import { saveTxn, softDeleteCategory, undeleteCategory } from '../db/ledger'
 import { markDirty } from '../lib/sync'
 import type { Category, Direction } from '../db/types'
-import { ICONS } from '../db/seed'
 import { useData, useToast } from '../store'
 import { hasDevanagari, toDevanagari, toRoman } from '../lib/translit'
 import { Btn, CatIcon, Chip, Confirm, Sheet } from '../components/ui'
@@ -266,7 +265,7 @@ export function Categories() {
                   href={filterHref({ cats: [c.id], dir: c.direction })}
                   className="apple-press flex min-w-0 items-center gap-3 text-left"
                 >
-                  <CatIcon icon={c.icon} color={c.color} size="md" />
+                  <CatIcon icon={c.icon === '🛒' && c.key !== 'bikri' ? '📚' : c.icon} color={c.color} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-semibold text-neutral-900 transition-colors group-hover:text-[#007AFF] dark:text-white dark:group-hover:text-[#0A84FF]">
                       {nm(c)}
@@ -549,7 +548,7 @@ function CategoryEditor({
   )
   const [direction, setDirection] = useState<Direction>(cat?.direction ?? dir)
   const [pendingDir, setPendingDir] = useState<Direction | null>(null)
-  const icon = cat?.icon ?? ICONS[0]
+  const icon = cat?.icon ?? '📚'
   const color = cat?.color ?? '#007AFF'
   const [fields, setFields] = useState(cat?.fields ?? [])
   const [mergeTo, setMergeTo] = useState<Category | null>(null)

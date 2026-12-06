@@ -261,11 +261,15 @@ export function CategoryDetail() {
   return (
     <div className="space-y-4 pb-20">
       {/* Top Header Actions */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="flex min-w-0 items-center gap-3">
-          <CatIcon icon={cat.icon} color={cat.color} size="lg" />
+          <div className="hidden shrink-0 md:block">
+            <CatIcon icon={cat.icon === '🛒' && cat.key !== 'bikri' ? '📚' : cat.icon} color={cat.color} size="lg" />
+          </div>
           <div className="min-w-0">
-            <h1 className="apple-large-title truncate text-neutral-900 dark:text-white">{nm(cat)}</h1>
+            <h1 className="line-clamp-2 text-xl font-bold leading-tight tracking-tight text-neutral-900 dark:text-white md:truncate md:text-[34px] md:leading-[1.15]">
+              {nm(cat)}
+            </h1>
             <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
               {isIn ? (hi ? 'आवक' : 'Money In') : hi ? 'जावक' : 'Money Out'}
             </p>

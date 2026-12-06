@@ -5,7 +5,7 @@
 // tab; one-time codes (SMS / email) are offered as a link (SMS needs an SMS provider in Supabase).
 
 import { useEffect, useRef, useState } from 'react'
-import { Mail, Smartphone } from 'lucide-react'
+import { Eye, EyeOff, Mail, Smartphone } from 'lucide-react'
 import { isMobile, sendOtp, signInWithPassword, verifyOtp, type LoginMethod } from '../lib/auth'
 import { getAuthProviders, supabase } from '../lib/supabase'
 import { Btn, cx, inputCls } from './ui'
@@ -17,6 +17,7 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
   const [kind, setKind] = useState<LoginMethod>('phone')
   const [useCode, setUseCode] = useState(false)
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [phone, setPhone] = useState(last10(initialPhone))
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -135,8 +136,25 @@ export function CloudLogin({ onSignedIn, initialPhone = '' }: { onSignedIn: (con
               value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Email" />
           )}
           {!useCode && (
-            <input className={`${inputCls} mt-2 text-lg`} type="password" autoComplete="current-password"
-              value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Password" />
+            <div className="relative mt-2">
+              <input
+                className={`${inputCls} pr-11 text-lg`}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+                aria-label="Password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="apple-press absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           )}
           <p className="mt-2 text-xs text-neutral-500">
             Use the same {kind === 'phone' ? 'mobile number' : 'email'} on every device to see the same data.

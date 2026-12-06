@@ -492,7 +492,7 @@ export function AddEntry() {
                       : 'border-black/[0.06] bg-white/90 hover:bg-white dark:border-white/[0.08] dark:bg-[#1C1C1E]'
                   }`}
                 >
-                  <CatIcon icon={c.icon} color={c.color} size="sm" />
+                  <CatIcon icon={c.icon === '🛒' && c.key !== 'bikri' ? '📚' : c.icon} color={c.color} size="sm" />
                   <span className="min-w-0 leading-tight">
                     <span className="block truncate text-xs font-semibold text-neutral-900 dark:text-white">
                       {primary}
