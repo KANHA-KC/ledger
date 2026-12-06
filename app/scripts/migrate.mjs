@@ -43,15 +43,48 @@ async function run() {
     await client.connect()
     console.log('✓ Successfully connected to Supabase Postgres!')
 
-    // Usage: npm run db:migrate -- ../supabase/migrations/<file>.sql   (default: the initial schema)
-    const migrationFile = path.resolve(process.cwd(), process.argv[2] || '../supabase/migrations/20261116000000_initial_schema.sql')
+    // Usage: npm run db:migrate -- ../supabase/migrations/<file>.sql [--force]
+    const args = process.argv.slice(2)
+    const force = args.includes('--force')
+    const file = args.find((a) => !a.startsWith('--')) || '../supabase/migrations/20261116000000_initial_schema.sql'
+    const migrationFile = path.resolve(process.cwd(), file)
     if (!fs.existsSync(migrationFile)) {
       throw new Error(`Migration file not found at ${migrationFile}`)
     }
+    const name = path.basename(migrationFile)
+
+    // Ledger of what ran, so an old file is never run again by mistake. (Running
+    // 20261205010000_streamline_txns_schema.sql a second time once put back an old sync_push
+    // without the per-register permission checks.)
+    await client.query(`
+      create schema if not exists ops;
+      revoke all on schema ops from public;
+      create table if not exists ops.applied_migrations (
+        name text primary key,
+        applied_at timestamptz not null default now()
+      );`)
+    const done = await client.query('select name from ops.applied_migrations order by name')
+    const names = done.rows.map((r) => r.name)
+    const newest = names[names.length - 1]
+    if (!force && names.includes(name)) {
+      throw new Error(`${name} already ran on this database. Pass --force to run it again.`)
+    }
+    if (!force && newest && name < newest) {
+      throw new Error(`${name} is older than ${newest}, which already ran. Running it now could undo newer changes. Pass --force if you are sure.`)
+    }
 
     const sql = fs.readFileSync(migrationFile, 'utf8')
-    console.log('Applying database schema & RLS policies...')
-    await client.query(sql)
+    console.log(`Applying ${name}...`)
+    // One transaction: either the whole file and its ledger row are saved, or nothing.
+    await client.query('begin')
+    try {
+      await client.query(sql)
+      await client.query('insert into ops.applied_migrations (name) values ($1) on conflict (name) do update set applied_at = now()', [name])
+      await client.query('commit')
+    } catch (e) {
+      await client.query('rollback')
+      throw e
+    }
     console.log('✓ Migration executed successfully!')
 
     console.log('\nVerifying created tables:')

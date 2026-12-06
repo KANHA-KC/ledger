@@ -205,11 +205,39 @@ async function pushBusiness(businessId: string): Promise<number> {
     (a.createdAt || '').localeCompare(b.createdAt || ''),
   )
 
-  for (let i = 0; i < items.length; i += PUSH_BATCH) {
-    await pushBatch(businessId, items.slice(i, i + PUSH_BATCH))
+  // Rows the server refused before are left aside until they are changed again.
+  const ready = items.filter((i) => !i.error)
+  for (let i = 0; i < ready.length; i += PUSH_BATCH) {
+    await pushBatchOrSplit(businessId, ready.slice(i, i + PUSH_BATCH))
     await setState({}) // refresh the pending count shown in the header
   }
-  return items.length
+  return ready.length
+}
+
+/** The server rejected the data itself (bad number, date, missing link), not the network or a permission. */
+function isBadDataError(err: unknown) {
+  const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : ''
+  return /^(22|23)/.test(code) // Postgres: data exception / integrity constraint
+}
+
+/**
+ * One bad row must not hold back every other change. If the server refuses a batch because of
+ * its data, send the rows one by one; a row that still fails alone is marked and skipped (it is
+ * tried again as soon as it is edited), and the rest upload normally.
+ */
+async function pushBatchOrSplit(businessId: string, items: OutboxItem[]) {
+  try {
+    await pushBatch(businessId, items)
+  } catch (err) {
+    if (!isBadDataError(err)) throw err
+    if (items.length > 1) {
+      for (const item of items) await pushBatchOrSplit(businessId, [item])
+      return
+    }
+    const msg = err instanceof Error ? err.message : String((err as { message?: unknown }).message ?? err)
+    console.error('[Sync] server refused one change, skipping it:', items[0].id, msg)
+    await db.outbox.update(items[0].id, { error: msg })
+  }
 }
 
 async function pushBatch(businessId: string, items: OutboxItem[]) {
@@ -268,12 +296,28 @@ async function serverWins(table: OutboxTable, id: string, local: { updatedAt?: s
   return true
 }
 
+// Rows per download page: about 1 MB, so each page finishes even on a weak signal.
+const PULL_PAGE = 2000
+const MAX_PAGES = 1000
+
+/** Download everything changed on the server, page by page. Each finished page is kept, so a
+ *  dropped connection continues from there next time instead of starting over. */
 export async function pullUpdates(businessId: string): Promise<number> {
+  let applied = 0
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const r = await pullPage(businessId)
+    applied += r.applied
+    if (!r.more) break
+  }
+  return applied
+}
+
+async function pullPage(businessId: string): Promise<{ applied: number; more: boolean }> {
   const cursorKey = `sync_cursor_${businessId}`
   const cursor = await getSetting<number>(cursorKey, 0)
   const since = Math.max(0, cursor - PULL_OVERLAP)
-  const result: CloudSyncPullResult | null = await syncPullCloud(businessId, since)
-  if (!result) return 0
+  const result: CloudSyncPullResult | null = await syncPullCloud(businessId, since, PULL_PAGE)
+  if (!result) return { applied: 0, more: false }
   let applied = 0
 
   if (result.business) {
@@ -348,10 +392,10 @@ export async function pullUpdates(businessId: string): Promise<number> {
     }
   }
 
-  if (result.server_version && Number(result.server_version) > cursor) {
-    await setSetting(cursorKey, Number(result.server_version))
-  }
-  return applied
+  const next = Number(result.server_version || 0)
+  if (next > cursor) await setSetting(cursorKey, next)
+  // Stop if the server did not move forward, so a bad answer cannot loop forever.
+  return { applied, more: !!result.has_more && next > cursor }
 }
 
 // ---------------------------------------------------------------------------
@@ -386,7 +430,14 @@ export async function fullSync(onlyBusinessId?: string): Promise<void> {
     }
     failures = 0
     nextAutoAt = 0
-    await setState({ signedIn: true, lastOkAt: new Date().toISOString(), lastError: null })
+    const refused = await db.outbox.filter((i) => !!i.error).toArray()
+    await setState({
+      signedIn: true,
+      lastOkAt: new Date().toISOString(),
+      lastError: refused.length
+        ? `${refused.length} change${refused.length > 1 ? 's' : ''} could not be uploaded (${refused[0].error}). Edit ${refused.length > 1 ? 'them' : 'it'} to try again.`
+        : null,
+    })
   } catch (err) {
     failures++
     nextAutoAt = Date.now() + backoffMs()

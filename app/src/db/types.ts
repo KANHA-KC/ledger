@@ -192,4 +192,6 @@ export interface OutboxItem {
   businessId: string
   payload: OutboxPayload
   createdAt: string
+  /** The server refused this row (bad data). It is skipped until the row is changed again. */
+  error?: string
 }

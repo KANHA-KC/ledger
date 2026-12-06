@@ -24,7 +24,7 @@ import { useData, useToast } from '../store'
 import { undelete, hardDelete, undeleteCategory, hardDeleteCategory } from '../db/ledger'
 import { syncOrphanedCategoriesToBin } from '../db/seed'
 import { addDaysISO, daysBetween, formatDate, money, todayISO } from '../lib/format'
-import { download, printHTML, toCSV } from '../lib/export'
+import { download, escapeHtml as esc, printHTML, toCSV } from '../lib/export'
 import { CatIcon, Empty, Money, Confirm } from '../components/ui'
 import type { Category, Txn } from '../db/types'
 import { TranslitInput } from '../components/TranslitInput'
@@ -451,8 +451,8 @@ export function Bin() {
     const rowsHtml = sortedItems
       .map(
         (item) => `<tr>
-        <td><b>${item.name}</b>${item.note ? ` <br><small style="color:#666">${item.note}</small>` : ''}</td>
-        <td>${item.categoryName}</td>
+        <td><b>${esc(item.name)}</b>${item.note ? ` <br><small style="color:#666">${esc(item.note)}</small>` : ''}</td>
+        <td>${esc(item.categoryName)}</td>
         <td>${
           item.direction === 'in'
             ? '<span class="in">↑ Money In</span>'
@@ -488,7 +488,7 @@ export function Bin() {
 
     printHTML(
       `${business?.name || 'RegisterBook'} — ${t('bin.title') || 'Recycle Bin'}`,
-      `<h1>${business?.name || 'RegisterBook'} — ${t('bin.title') || 'Recycle Bin'}</h1>${tableHtml}`,
+      `<h1>${esc(business?.name || 'RegisterBook')} — ${esc(t('bin.title') || 'Recycle Bin')}</h1>${tableHtml}`,
       lang
     )
   }

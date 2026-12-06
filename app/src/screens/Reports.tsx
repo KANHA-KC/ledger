@@ -16,7 +16,7 @@ import { useData } from '../store'
 import { isCashIn, isCashOut } from '../db/ledger'
 import { addMonthsISO, endOfMonthISO, formatMonth, money, startOfMonthISO, todayISO } from '../lib/format'
 import { filterHref } from '../lib/filters'
-import { download, printHTML, shareText, toCSV } from '../lib/export'
+import { download, escapeHtml as esc, printHTML, shareText, toCSV } from '../lib/export'
 import { CatIcon, Money } from '../components/ui'
 import { AppleSegmentedControl } from '../components/apple/AppleSegmentedControl'
 import { entriesTable } from './reportUtils'
@@ -72,7 +72,7 @@ export function Reports() {
     const catRows = byCat
       .map(
         ([id, v]) =>
-          `<tr><td>${maps.cats.get(id)?.icon ?? ''} ${nm(maps.cats.get(id))}</td><td class="n">${
+          `<tr><td>${esc(maps.cats.get(id)?.icon ?? '')} ${esc(nm(maps.cats.get(id)))}</td><td class="n">${
             v.n
           }</td><td class="n">${money(v.amt)}</td><td class="n">${
             catTotal ? Math.round((v.amt / catTotal) * 100) : 0
@@ -81,7 +81,7 @@ export function Reports() {
       .join('')
     printHTML(
       `${business.name} — ${mLabel}`,
-      `<h1>${business.name}</h1><div class="sub">${t('reports.monthly')} · ${mLabel}</div>
+      `<h1>${esc(business.name)}</h1><div class="sub">${t('reports.monthly')} · ${mLabel}</div>
 <div class="cards"><div class="card">${t('reports.in')}<b class="in">${money(aaya)}</b></div><div class="card">${t('reports.out')}<b class="out">${money(gaya)}</b></div><div class="card">${t('reports.left')}<b>${money(aaya - gaya)}</b></div></div>
 <h3>${t('reports.category')} — ${dir === 'in' ? t('act.in') : t('act.out')}</h3>
 <table><thead><tr><th>${t('reports.category_col')}</th><th class="n">${t('reports.entries_col')}</th><th class="n">${t('reports.amount_col')}</th><th class="n">${t('reports.share_col')}</th></tr></thead><tbody>${catRows}</tbody></table>

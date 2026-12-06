@@ -48,6 +48,8 @@ export interface CloudSyncPullResult {
   parties: any[]
   txns: any[]
   server_version: number
+  /** Paged answers: more rows are waiting after server_version. */
+  has_more?: boolean
 }
 
 export interface CloudBusinessRow {
@@ -148,12 +150,24 @@ export async function syncPushCloud(businessId: string, changes: Record<string, 
   return Number(data)
 }
 
-export async function syncPullCloud(businessId: string, since: number): Promise<CloudSyncPullResult | null> {
+let pullPagesSupported = true
+
+/**
+ * Changes since `since`. With `limit` the server answers in pages (has_more = ask again from
+ * the returned server_version). Servers without paging just send everything.
+ */
+export async function syncPullCloud(businessId: string, since: number, limit?: number): Promise<CloudSyncPullResult | null> {
   if (!supabase) return null
+  const paged = !!limit && pullPagesSupported
   const { data, error } = await supabase.rpc('sync_pull', {
     p_business_id: businessId,
     p_since: since,
+    ...(paged ? { p_limit: limit } : {}),
   })
+  if (error && paged && (error.code === 'PGRST202' || /p_limit/.test(error.message ?? ''))) {
+    pullPagesSupported = false // server not updated yet
+    return syncPullCloud(businessId, since)
+  }
   if (error) {
     console.error('[Supabase] sync_pull error:', error)
     throw error

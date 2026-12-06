@@ -1,12 +1,12 @@
 import type { TFunction } from 'i18next'
 import type { Txn } from '../db/types'
 import type { useData } from '../store'
-import { download, entriesRows, printHTML, toCSV } from '../lib/export'
+import { download, entriesRows, escapeHtml, printHTML, toCSV } from '../lib/export'
 import { formatDate, money } from '../lib/format'
 
 type D = ReturnType<typeof useData>
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+const esc = escapeHtml
 
 export function entryHead(t: TFunction) {
   return [t('reports.date_col'), t('reports.type_col'), t('reports.category_col'), t('reports.amount_col'),

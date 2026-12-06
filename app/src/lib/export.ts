@@ -14,9 +14,16 @@ export function download(name: string, data: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
+/** Text for HTML built by hand (printouts): <, >, & and quotes shown as text, never run. */
+export const escapeHtml = (v: unknown) =>
+  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+
 const csvCell = (v: unknown) => {
-  const s = String(v ?? '')
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  let s = String(v ?? '')
+  // Excel runs a cell that starts with = + - @ as a formula (a note like =HYPERLINK(...) could
+  // send data away when the file is opened). Plain numbers such as -500 stay numbers.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 export function toCSV(rows: unknown[][]) {
@@ -48,7 +55,7 @@ export function entriesRows(
 export function printHTML(title: string, bodyHtml: string, lang: string) {
   const w = window.open('', '_blank')
   if (!w) return false
-  w.document.write(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${title}</title>
+  w.document.write(`<!doctype html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;700&display=swap" rel="stylesheet">
 <style>body{font-family:Mukta,'Noto Sans Devanagari',sans-serif;margin:24px;color:#111}h1{font-size:22px;margin:0 0 4px}
 .sub{color:#555;margin-bottom:16px}table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
