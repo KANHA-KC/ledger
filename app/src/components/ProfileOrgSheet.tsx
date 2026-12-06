@@ -144,7 +144,9 @@ export function ProfileOrgSheet({
               )}
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold text-neutral-900 dark:text-white">{userName}</div>
+              <div className={`truncate text-sm font-bold ${userName.trim() ? 'text-neutral-900 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}`}>
+                {userName.trim() || 'Enter your name'}
+              </div>
               <div className="mt-0.5">
                 {isAdmin ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/20 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-700 dark:text-purple-300">
@@ -177,7 +179,7 @@ export function ProfileOrgSheet({
         </div>
 
         <Field label={t('profile.yourName') || 'Your Name'}>
-          <TranslitInput value={userName} onChange={setUserName} placeholder="e.g. Dilip Chandravanshi" />
+          <TranslitInput value={userName} onChange={setUserName} placeholder="Enter your name" />
         </Field>
 
         <div>

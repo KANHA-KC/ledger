@@ -2,7 +2,7 @@
 
 export const USER_NAME_KEY = 'hisaab_user_name'
 export const USER_AVATAR_KEY = 'hisaab_user_avatar'
-export const DEFAULT_USER_NAME = 'Dilip Chandravanshi'
+export const DEFAULT_USER_NAME = ''
 
 export function readStoredUserName(): string {
   try {
@@ -26,6 +26,7 @@ export function writeLocalProfile(opts: { name?: string; avatarUrl?: string }) {
     if (opts.name !== undefined) {
       const clean = opts.name.trim()
       if (clean) localStorage.setItem(USER_NAME_KEY, clean)
+      else localStorage.removeItem(USER_NAME_KEY)
     }
     if (opts.avatarUrl !== undefined) {
       if (opts.avatarUrl) localStorage.setItem(USER_AVATAR_KEY, opts.avatarUrl)

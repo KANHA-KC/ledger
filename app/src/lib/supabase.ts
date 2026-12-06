@@ -199,9 +199,7 @@ export interface CurrentProfile {
   avatarUrl: string
 }
 
-const DEFAULT_PROFILE_NAME = 'Dilip Chandravanshi'
-
-/** Fetch the signed-in user's profile from `public.profiles`, backfilling a blank name if needed. */
+/** Fetch the signed-in user's profile from `public.profiles`. */
 export async function fetchCurrentProfile(): Promise<CurrentProfile | null> {
   if (!supabase) return null
   const { data: authData } = await supabase.auth.getUser()
@@ -218,20 +216,14 @@ export async function fetchCurrentProfile(): Promise<CurrentProfile | null> {
     console.warn('[Supabase] fetchCurrentProfile:', error.message)
     return {
       id: user.id,
-      name: DEFAULT_PROFILE_NAME,
+      name: '',
       phone: user.phone ?? '',
       email: user.email ?? '',
       avatarUrl: '',
     }
   }
 
-  let name = (data?.name ?? '').trim()
-  if (!name) {
-    name = DEFAULT_PROFILE_NAME
-    if (data) {
-      await supabase.from('profiles').update({ name }).eq('id', user.id)
-    }
-  }
+  const name = (data?.name ?? '').trim()
 
   return {
     id: user.id,
@@ -242,7 +234,7 @@ export async function fetchCurrentProfile(): Promise<CurrentProfile | null> {
   }
 }
 
-/** Update the signed-in user's display name and/or profile picture in `public.profiles`. */
+/** Update the signed-in user's display name and/or profile picture in `public.profiles` and `auth.users`. */
 export async function updateMyProfile(opts: { name?: string; avatarUrl?: string }): Promise<void> {
   if (!supabase) return
   const patch: Record<string, string> = {}
@@ -258,8 +250,16 @@ export async function updateMyProfile(opts: { name?: string; avatarUrl?: string 
   const { data: authData } = await supabase.auth.getUser()
   const user = authData.user
   if (!user) return
-  const { error } = await supabase.from('profiles').update(patch).eq('id', user.id)
+
+  const { error } = await supabase.from('profiles').upsert({ id: user.id, ...patch })
   if (error) throw error
+
+  if (patch.name) {
+    const { error: authErr } = await supabase.auth.updateUser({
+      data: { name: patch.name, full_name: patch.name },
+    })
+    if (authErr) console.warn('[Supabase] updateUser display name:', authErr.message)
+  }
 }
 
 /** Update the business & organization display name in Supabase when an Admin renames it. */
@@ -296,7 +296,7 @@ export async function fetchOrgMembers(orgId: string): Promise<{ members: MemberR
     const rawName = (m.profiles?.name ?? '').trim()
     return {
       userId: m.user_id,
-      name: rawName || (isMe ? DEFAULT_PROFILE_NAME : m.profiles?.email || m.profiles?.phone || 'User'),
+      name: rawName || m.profiles?.email || m.profiles?.phone || (isMe ? 'You' : 'User'),
       phone: m.profiles?.phone || m.profiles?.email || '',
       avatarUrl: m.profiles?.avatar_url ?? '',
       role: m.role as MemberRole,

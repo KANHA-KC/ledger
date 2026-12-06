@@ -68,7 +68,7 @@ export function More({
   const [backupOpen, setBackupOpen] = useState(false)
   const [profileSheetOpen, setProfileSheetOpen] = useState(false)
   const [logOutOpen, setLogOutOpen] = useState(false)
-  const [currentUserName, setCurrentUserName] = useState('Dilip Chandravanshi')
+  const [currentUserName, setCurrentUserName] = useState('')
   const [currentUserAvatar, setCurrentUserAvatar] = useState('')
   const [currentUserRole, setCurrentUserRole] = useState<MemberRole>(() => getRole(business.id))
   const [cloudPhone, setCloudPhone] = useState('')

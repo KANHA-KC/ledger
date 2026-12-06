@@ -34,7 +34,7 @@ export function AppleHeader({
   const { t, i18n } = useTranslation()
   const { business } = useData()
   const [online, setOnline] = useState(true)
-  const [userName, setUserName] = useState('Dilip Chandravanshi')
+  const [userName, setUserName] = useState('')
   const [userAvatar, setUserAvatar] = useState('')
   const [pending, setPending] = useState(0)
 
