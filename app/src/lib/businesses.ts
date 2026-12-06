@@ -8,12 +8,12 @@
 // Each new shop gets its own organization on the server (create_org), so every shop keeps its
 // own owner and staff list. No extra SQL is needed for that.
 
-import { db, setSetting } from '../db/db'
+import { db, getSetting, setSetting } from '../db/db'
 import type { Business, BusinessType, Lang, MemberRole } from '../db/types'
 import { createBusiness } from '../db/seed'
 import { getCurrentCloudUser } from './auth'
 import { clearAddDraft } from './addDraft'
-import { isCloudEnabled, myBusinessesCloud, type CloudBusinessRow } from './supabase'
+import { deleteBusinessCloud, isCloudEnabled, myBusinessesCloud, type CloudBusinessRow } from './supabase'
 import { fullSync, isSyncableBusiness, restoreFromCloud } from './sync'
 
 export const BUSINESS_CHANGED_EVENT = 'registerbook_business_changed'
@@ -145,4 +145,63 @@ export async function createAnotherBusiness(opts: {
   }
   await activateBusiness(b)
   return b
+}
+
+// ---------------------------------------------------------------------------
+// Deleting a shop
+// ---------------------------------------------------------------------------
+
+/**
+ * Permanently delete a business from Supabase (when synced) and local IndexedDB.
+ * If the deleted business was active, switches to another remaining business or returns 'empty'.
+ */
+export async function deleteBusiness(b: Pick<Business, 'id' | 'name' | 'orgId'>): Promise<'kept' | 'switched' | 'empty'> {
+  if (isCloudEnabled() && b.orgId) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('Connect to the internet to delete a cloud-synced business')
+    }
+    const cloudUser = await getCurrentCloudUser().catch(() => null)
+    if (cloudUser) {
+      await deleteBusinessCloud(b.id)
+    }
+  }
+
+  const activeId = await getSetting<string>('activeBusiness', '')
+
+  await db.transaction(
+    'rw',
+    [db.businesses, db.accounts, db.categories, db.parties, db.txns, db.lines, db.photos, db.outbox],
+    async () => {
+      await db.accounts.where('businessId').equals(b.id).delete()
+      await db.categories.where('businessId').equals(b.id).delete()
+      await db.parties.where('businessId').equals(b.id).delete()
+      await db.txns.where('businessId').equals(b.id).delete()
+      await db.lines.where('businessId').equals(b.id).delete()
+      await db.photos.where('businessId').equals(b.id).delete()
+      await db.outbox.where('businessId').equals(b.id).delete()
+      await db.businesses.delete(b.id)
+    }
+  )
+
+  try {
+    localStorage.removeItem(roleKey(b.id))
+    localStorage.removeItem(`rb_recent_regs_${b.id}`)
+  } catch {
+    /* ignore */
+  }
+
+  if (activeId !== b.id) {
+    return 'kept'
+  }
+
+  clearAddDraft()
+
+  const remaining = await listShops()
+  if (remaining.length > 0) {
+    await switchBusiness(remaining[0])
+    return 'switched'
+  }
+
+  await setSetting('activeBusiness', '')
+  return 'empty'
 }

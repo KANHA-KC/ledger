@@ -93,6 +93,13 @@ export async function myBusinessesCloud(): Promise<CloudBusinessRow[]> {
   return (data as CloudBusinessRow[]) ?? []
 }
 
+/** Permanently delete a business (and its org if empty). Admin/owner only. */
+export async function deleteBusinessCloud(businessId: string): Promise<void> {
+  if (!supabase) return
+  const { error } = await supabase.rpc('delete_business', { p_business_id: businessId })
+  if (error) throw error
+}
+
 /** Join any shops this phone/email was invited to. */
 export async function claimInvitesCloud(): Promise<number> {
   if (!supabase) return 0

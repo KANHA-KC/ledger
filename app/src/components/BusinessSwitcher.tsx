@@ -6,14 +6,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, CloudDownload, Plus, Store } from 'lucide-react'
-import type { BusinessType, MemberRole } from '../db/types'
+import { Check, ChevronDown, CloudDownload, Plus, Store, Trash2 } from 'lucide-react'
+import type { Business, BusinessType, MemberRole } from '../db/types'
 import { BUSINESS_TYPES } from '../db/seed'
-import { createAnotherBusiness, listShops, switchBusiness, type ShopOption } from '../lib/businesses'
+import { createAnotherBusiness, isManager, listShops, switchBusiness, type ShopOption } from '../lib/businesses'
 import { useData, useToast } from '../store'
 import { AppIcon } from './AppIcon'
+import { DeleteBusinessModal } from './ProfileOrgSheet'
 import { TranslitInput } from './TranslitInput'
-import { Btn, Field, Sheet, cx, inputCls } from './ui'
+import { Btn, Field, Sheet, cx } from './ui'
 
 const ROLE_LABEL: Record<MemberRole, string> = { owner: 'Admin', admin: 'Admin', editor: 'Editor', viewer: 'Viewer' }
 
@@ -87,6 +88,7 @@ function ShopList({ onPicked, onNew, compact }: { onPicked: () => void; onNew: (
   const toast = useToast()
   const [shops, setShops] = useState<ShopOption[] | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Pick<Business, 'id' | 'name' | 'orgId'> | null>(null)
 
   const load = useCallback(() => { listShops().then(setShops).catch(() => setShops([])) }, [])
   useEffect(() => {
@@ -120,25 +122,68 @@ function ShopList({ onPicked, onNew, compact }: { onPicked: () => void; onNew: (
       {list.map((s) => {
         const active = s.id === business.id
         return (
-          <button key={s.id} type="button" disabled={!!busyId} onClick={() => pick(s)}
-            className={cx('apple-press flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left',
-              active ? 'bg-[#007AFF]/10 ring-1 ring-[#007AFF]/40' : 'bg-neutral-100 dark:bg-neutral-800')}>
-            <Initial name={s.name} className="h-8 w-8 text-sm" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold text-neutral-900 dark:text-white">{s.name}</span>
-              <span className="flex items-center gap-1 text-[11px] text-neutral-500">
-                {ROLE_LABEL[s.role]}
-                {!s.local && <><span>·</span><CloudDownload className="h-3 w-3" /> on your account</>}
+          <div
+            key={s.id}
+            className={cx(
+              'flex w-full items-center gap-2 rounded-xl px-3 py-2.5',
+              active ? 'bg-[#007AFF]/10 ring-1 ring-[#007AFF]/40' : 'bg-neutral-100 dark:bg-neutral-800'
+            )}
+          >
+            <button
+              type="button"
+              disabled={!!busyId}
+              onClick={() => pick(s)}
+              className="apple-press flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
+              <Initial name={s.name} className="h-8 w-8 text-sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold text-neutral-900 dark:text-white">{s.name}</span>
+                <span className="flex items-center gap-1 text-[11px] text-neutral-500">
+                  {ROLE_LABEL[s.role]}
+                  {!s.local && <><span>·</span><CloudDownload className="h-3 w-3" /> on your account</>}
+                </span>
               </span>
-            </span>
-            {busyId === s.id ? (
-              <span className="text-xs text-neutral-500">Opening…</span>
-            ) : active ? (
-              <Check className="h-4 w-4 text-[#007AFF]" />
-            ) : null}
-          </button>
+            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {busyId === s.id ? (
+                <span className="text-xs text-neutral-500">Opening…</span>
+              ) : active ? (
+                <Check className="h-4 w-4 text-[#007AFF]" />
+              ) : null}
+              {isManager(s.role) && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDeleteTarget({
+                      id: s.id,
+                      name: s.name,
+                      orgId: s.cloud?.org_id ?? (active ? business.orgId : undefined),
+                    })
+                  }}
+                  aria-label={`Delete ${s.name}`}
+                  title={`Delete ${s.name}`}
+                  className="apple-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#FF3B30]/10 px-2 text-xs font-bold text-[#D70015] transition-colors hover:bg-[#FF3B30]/20 dark:bg-[#FF453A]/20 dark:text-[#FF453A] sm:px-2.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Delete</span>
+                </button>
+              )}
+            </div>
+          </div>
         )
       })}
+      {deleteTarget && (
+        <DeleteBusinessModal
+          open={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          business={deleteTarget}
+          onDeleted={() => {
+            setDeleteTarget(null)
+            load()
+          }}
+        />
+      )}
       {!compact && (
         <button type="button" onClick={onNew}
           className="apple-press mt-1 flex w-full items-center gap-3 rounded-xl border border-dashed border-[#007AFF]/40 px-3 py-2.5 text-left text-sm font-bold text-[#007AFF]">
@@ -156,11 +201,10 @@ export function NewBusinessSheet({ open, onClose }: { open: boolean; onClose: ()
   const toast = useToast()
   const [type, setType] = useState<BusinessType | null>(null)
   const [name, setName] = useState('')
-  const [opening, setOpening] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (open) { setType(null); setName(''); setOpening('') }
+    if (open) { setType(null); setName('') }
   }, [open])
 
   const create = async () => {
@@ -171,7 +215,7 @@ export function NewBusinessSheet({ open, onClose }: { open: boolean; onClose: ()
         name: name.trim() || t(`onb.type.${type}`) || 'My Shop',
         type,
         language: i18n.language === 'en' ? 'en' : 'hi',
-        openingCash: Math.round(Number(opening || 0) * 100),
+        openingCash: 0,
         ownerPhone: business.ownerPhone,
       })
       onClose()
@@ -202,10 +246,6 @@ export function NewBusinessSheet({ open, onClose }: { open: boolean; onClose: ()
       </div>
       <Field label={t('onb.bizName') || 'Business Name'}>
         <TranslitInput value={name} onChange={setName} placeholder={t('onb.bizNamePh') || 'e.g. Gupta General Store'} />
-      </Field>
-      <Field label={t('onb.opening') || 'Opening cash'}>
-        <input className={inputCls} inputMode="decimal" value={opening} placeholder="0"
-          onChange={(e) => setOpening(e.target.value.replace(/[^\d.]/g, ''))} />
       </Field>
     </Sheet>
   )

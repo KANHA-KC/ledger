@@ -3,13 +3,32 @@
 // Platform admin: RegisterBook is invite-only, so every login is created here (or in the Supabase dashboard).
 // Add a user by email or mobile, optionally straight into an existing shop; disable / re-enable access.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { KeyRound, RefreshCw, Search, ShieldCheck, UserPlus } from 'lucide-react'
-import { adminCreateUser, adminListUsers, adminSetDisabled, adminSetPassword, isCloudEnabled, type AdminShop as Shop, type AdminUser } from '../lib/supabase'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown, KeyRound, RefreshCw, Search, ShieldCheck, UserPlus } from 'lucide-react'
+import {
+  adminCreateUser,
+  adminListUsers,
+  adminSetDisabled,
+  adminSetPassword,
+  isCloudEnabled,
+  replaceRegisterAccessCloud,
+  supabase,
+  type AdminShop as Shop,
+  type AdminUser,
+} from '../lib/supabase'
 import type { MemberRole } from '../db/types'
+import { db } from '../db/db'
 import { isMobile, normalizePhone } from '../lib/auth'
+import { isSystemCategory } from '../lib/systemCategory'
 import { useToast } from '../store'
 import { Btn, cx, inputCls } from '../components/ui'
+
+interface ShopRegister {
+  id: string
+  name_en: string
+  name_hi: string
+  direction: 'in' | 'out'
+}
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never')
 
@@ -22,6 +41,55 @@ export function AdminUsers() {
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ contact: '', password: '', name: '', orgId: '', role: 'editor' })
+  const [shopRegs, setShopRegs] = useState<ShopRegister[]>([])
+  const [regsLoading, setRegsLoading] = useState(false)
+  const [grants, setGrants] = useState<Record<string, 'editor' | 'viewer'>>({})
+
+  const selectedShop = useMemo(() => shops.find((s) => s.orgId === form.orgId), [shops, form.orgId])
+
+  useEffect(() => {
+    setGrants({})
+    if (!selectedShop || form.role !== 'editor') {
+      setShopRegs([])
+      return
+    }
+    let alive = true
+    setRegsLoading(true)
+    const loadRegs = async () => {
+      try {
+        if (supabase) {
+          const { data } = await supabase
+            .from('categories')
+            .select('id, name_en, name_hi, direction, parent_id, special, key, deleted_at, sort')
+            .eq('business_id', selectedShop.id)
+            .is('deleted_at', null)
+            .is('parent_id', null)
+            .order('sort', { ascending: true })
+          if (alive && data) {
+            setShopRegs(
+              data
+                .filter((c) => !isSystemCategory(c as unknown as Parameters<typeof isSystemCategory>[0]))
+                .map((c) => ({ id: c.id, name_en: c.name_en, name_hi: c.name_hi, direction: c.direction }))
+            )
+            return
+          }
+        }
+        const local = await db.categories.where('businessId').equals(selectedShop.id).toArray()
+        if (alive) {
+          setShopRegs(
+            local
+              .filter((c) => !c.deletedAt && !c.parentId && !isSystemCategory(c))
+              .sort((a, b) => a.sort - b.sort)
+              .map((c) => ({ id: c.id, name_en: c.name_en, name_hi: c.name_hi, direction: c.direction }))
+          )
+        }
+      } finally {
+        if (alive) setRegsLoading(false)
+      }
+    }
+    loadRegs()
+    return () => { alive = false }
+  }, [selectedShop, form.role])
 
   const load = useCallback(async () => {
     try {
@@ -47,8 +115,12 @@ export function AdminUsers() {
     setBusy(true)
     try {
       const r = await adminCreateUser({ contact: normalizePhone(form.contact), password: form.password, name: form.name.trim(), orgId: form.orgId || undefined, role: form.role as MemberRole })
+      if (selectedShop && form.role === 'editor') {
+        await replaceRegisterAccessCloud(selectedShop.id, r.user_id, grants)
+      }
       toast({ text: r.created ? `${form.contact} can now sign in with the password you set` : `${form.contact} already had an account${form.orgId ? ' — added to the shop' : ' (password unchanged)'}`, tone: 'ok' })
       setForm({ contact: '', password: '', name: '', orgId: '', role: 'editor' })
+      setGrants({})
       await load()
     } catch (err) {
       toast({ text: err instanceof Error ? err.message : 'Could not add user', tone: 'info' })
@@ -123,25 +195,132 @@ export function AdminUsers() {
           Name (optional)
           <input className={cx(inputCls, 'mt-1 h-10 text-sm')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </label>
-        <label className="text-xs font-semibold text-neutral-500">
+        <div className="text-xs font-semibold text-neutral-500">
           Add to shop
-          <select className={cx(inputCls, 'mt-1 h-10 text-sm')} value={form.orgId} onChange={(e) => setForm({ ...form, orgId: e.target.value })}>
-            <option value="">— None: they create their own shop —</option>
-            {shops.map((s) => <option key={s.id} value={s.orgId}>{s.name}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-neutral-500">
+          <SelectDropdown
+            value={form.orgId}
+            onChange={(orgId) => setForm({ ...form, orgId })}
+            ariaLabel="Add to shop"
+            options={[
+              { value: '', label: '— None: they create their own shop —' },
+              ...shops.map((s) => ({ value: s.orgId, label: s.name })),
+            ]}
+          />
+        </div>
+        <div className="text-xs font-semibold text-neutral-500">
           Role
-          <select className={cx(inputCls, 'mt-1 h-10 text-sm')} value={form.role} disabled={!form.orgId}
-            onChange={(e) => setForm({ ...form, role: e.target.value })}>
-            <option value="admin">Admin</option>
-            <option value="editor">Editor</option>
-            <option value="viewer">Viewer</option>
-          </select>
-        </label>
+          <SelectDropdown
+            value={form.role}
+            disabled={!form.orgId}
+            onChange={(role) => setForm({ ...form, role })}
+            ariaLabel="Role"
+            options={[
+              { value: 'editor', label: 'Member' },
+              { value: 'admin', label: 'Admin' },
+            ]}
+          />
+        </div>
         <Btn tone="blue" type="submit" disabled={busy || !isMobile(form.contact)} className="h-10">
           <span className="inline-flex items-center gap-1.5"><UserPlus className="h-4 w-4" /> Add user</span>
         </Btn>
+
+        {selectedShop && form.role === 'editor' && (
+          <div className="mt-1 rounded-2xl border border-black/[0.06] bg-neutral-50/80 p-3.5 dark:border-white/[0.08] dark:bg-[#2C2C2E]/50 md:col-span-3 lg:col-span-6">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-neutral-900 dark:text-white">
+                  Table / Register Permissions for {selectedShop.name}
+                </div>
+                <div className="text-[11px] text-neutral-500">
+                  Choose which registers this Member can view or edit.
+                </div>
+              </div>
+              {shopRegs.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGrants(Object.fromEntries(shopRegs.map((r) => [r.id, 'viewer'])))}
+                    className="apple-press rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 shadow-sm ring-1 ring-black/[0.06] hover:bg-neutral-100 dark:bg-[#1C1C1E] dark:text-neutral-200 dark:ring-white/[0.1]"
+                  >
+                    All View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGrants(Object.fromEntries(shopRegs.map((r) => [r.id, 'editor'])))}
+                    className="apple-press rounded-lg bg-[#007AFF]/10 px-2.5 py-1 text-[11px] font-semibold text-[#007AFF] hover:bg-[#007AFF]/15"
+                  >
+                    All Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGrants({})}
+                    className="apple-press rounded-lg px-2 py-1 text-[11px] font-semibold text-neutral-500 hover:text-neutral-800 dark:hover:text-white"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {regsLoading ? (
+              <div className="py-3 text-xs text-neutral-500">Loading registers…</div>
+            ) : shopRegs.length === 0 ? (
+              <div className="py-2 text-xs text-neutral-500">No registers found for this shop yet.</div>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {shopRegs.map((reg) => {
+                  const level: 'none' | 'viewer' | 'editor' = grants[reg.id] ?? 'none'
+                  return (
+                    <div
+                      key={reg.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-black/[0.06] bg-white px-3 py-2 dark:border-white/[0.08] dark:bg-[#1C1C1E]"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold text-neutral-900 dark:text-white">
+                          {reg.name_en || reg.name_hi}
+                        </div>
+                        <div className="text-[10px] text-neutral-500">
+                          {reg.direction === 'in' ? 'Money In' : 'Money Out'}
+                        </div>
+                      </div>
+                      <div className="inline-flex shrink-0 rounded-lg bg-neutral-100 p-0.5 dark:bg-[#2C2C2E]">
+                        {(['none', 'viewer', 'editor'] as const).map((opt) => {
+                          const isOff = opt === 'none'
+                          const active = level === opt
+                          const label = isOff ? 'Off' : opt === 'viewer' ? 'View' : 'Edit'
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => {
+                                setGrants((prev) => {
+                                  const next = { ...prev }
+                                  if (isOff) delete next[reg.id]
+                                  else next[reg.id] = opt
+                                  return next
+                                })
+                              }}
+                              className={cx(
+                                'rounded-md px-2 py-1 text-[11px] font-semibold transition-colors',
+                                active
+                                  ? isOff
+                                    ? 'bg-white text-neutral-700 shadow-sm dark:bg-[#3A3A3C] dark:text-white'
+                                    : 'bg-[#007AFF] text-white shadow-sm'
+                                  : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
+                              )}
+                            >
+                              {label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </form>
 
       <div className="flex items-center gap-2">
@@ -200,6 +379,99 @@ export function AdminUsers() {
           </table>
         </div>
       </div>
+    </div>
+  )
+}
+
+function SelectDropdown({
+  value,
+  onChange,
+  options,
+  disabled,
+  ariaLabel,
+}: {
+  value: string
+  onChange: (value: string) => void
+  options: { value: string; label: string }[]
+  disabled?: boolean
+  ariaLabel: string
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const selected = options.find((o) => o.value === value) ?? options[0]
+
+  return (
+    <div ref={ref} className="relative mt-1">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        className={cx(
+          inputCls,
+          'apple-press flex h-10 w-full items-center justify-between gap-2 text-left text-sm font-medium',
+          disabled && 'cursor-not-allowed opacity-50'
+        )}
+      >
+        <span className="truncate">{selected?.label ?? ''}</span>
+        <ChevronDown
+          className={cx(
+            'h-4 w-4 shrink-0 text-neutral-400 transition-transform',
+            open && 'rotate-180'
+          )}
+        />
+      </button>
+
+      {open && !disabled && (
+        <div
+          role="listbox"
+          className="absolute left-0 top-full z-30 mt-1.5 min-w-full max-w-[280px] overflow-hidden rounded-xl border border-black/[0.08] bg-white p-1 shadow-xl dark:border-white/[0.1] dark:bg-[#2C2C2E]"
+        >
+          {options.map((opt) => {
+            const active = opt.value === value
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(opt.value)
+                  setOpen(false)
+                }}
+                className={cx(
+                  'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
+                  active
+                    ? 'bg-[#007AFF]/10 font-semibold text-[#007AFF]'
+                    : 'text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/10'
+                )}
+              >
+                <span className="truncate">{opt.label}</span>
+                {active && <Check className="h-4 w-4 shrink-0 text-[#007AFF]" />}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

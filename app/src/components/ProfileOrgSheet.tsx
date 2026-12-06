@@ -4,15 +4,16 @@
 // on their own screen: /team.
 
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
-import { Shield, Lock, AlertCircle, Camera, ChevronRight, UserRound, Users } from 'lucide-react'
+import { Shield, Lock, AlertCircle, AlertTriangle, Camera, ChevronRight, Trash2, UserRound, Users } from 'lucide-react'
 import { db } from '../db/db'
 import { markDirty } from '../lib/sync'
 import type { Business, MemberRole } from '../db/types'
 import { isCloudEnabled, fetchCurrentProfile, updateMyProfile, updateOrgNameCloud } from '../lib/supabase'
 import { readStoredAvatar, readStoredUserName, resizeAvatarFile, writeLocalProfile } from '../lib/avatar'
-import { getRole, isManager, ROLE_CHANGED_EVENT } from '../lib/businesses'
+import { deleteBusiness, getRole, isManager, ROLE_CHANGED_EVENT } from '../lib/businesses'
 import { getCachedMembers, saveLocalMembers } from '../lib/team'
 import { useToast } from '../store'
 import { TranslitInput } from './TranslitInput'
@@ -38,11 +39,13 @@ export function ProfileOrgSheet({
   const [companyName, setCompanyName] = useState(business.name)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
   const isAdmin = isManager(userRole)
 
   useEffect(() => {
     if (!open) return
+    setConfirmDeleteOpen(false)
     setUserName(readStoredUserName())
     setUserAvatar(readStoredAvatar())
     setUserRole(getRole(business.id))
@@ -112,6 +115,7 @@ export function ProfileOrgSheet({
   }
 
   return (
+    <>
     <Sheet
       open={open}
       onClose={onClose}
@@ -225,7 +229,146 @@ export function ProfileOrgSheet({
           </span>
           <ChevronRight className="h-4 w-4 text-neutral-300" />
         </Link>
+
+        {isAdmin && (
+          <div className="rounded-2xl border border-[#FF3B30]/20 bg-[#FF3B30]/[0.04] p-3.5 dark:border-[#FF453A]/25 dark:bg-[#FF453A]/[0.08]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#D70015] dark:text-[#FF453A]">
+                  Delete Business
+                </div>
+                <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                  Permanently remove {business.name} and all its entries.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteOpen(true)}
+                className="apple-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#FF3B30]/12 px-3 text-xs font-bold text-[#D70015] transition-colors hover:bg-[#FF3B30]/20 dark:bg-[#FF453A]/20 dark:text-[#FF453A]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </Sheet>
+
+    <DeleteBusinessModal
+      open={confirmDeleteOpen}
+      onClose={() => setConfirmDeleteOpen(false)}
+      business={business}
+      onDeleted={onClose}
+    />
+    </>
+  )
+}
+
+export function DeleteBusinessModal({
+  open,
+  onClose,
+  business,
+  onDeleted,
+}: {
+  open: boolean
+  onClose: () => void
+  business: Pick<Business, 'id' | 'name' | 'orgId'>
+  onDeleted?: () => void
+}) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [confirmName, setConfirmName] = useState('')
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  useEffect(() => {
+    if (open) setConfirmName('')
+  }, [open])
+
+  if (!open || typeof document === 'undefined') return null
+
+  const handleDeleteBusiness = async () => {
+    if (confirmName.trim().toLowerCase() !== business.name.trim().toLowerCase()) return
+    setIsDeleting(true)
+    try {
+      const outcome = await deleteBusiness(business)
+      onClose()
+      onDeleted?.()
+      toast({ text: `"${business.name}" deleted`, tone: 'ok' })
+      if (outcome === 'empty' && typeof window !== 'undefined') {
+        window.location.href = '/'
+      }
+    } catch (err) {
+      toast({
+        text: err instanceof Error ? err.message : 'Could not delete business',
+        tone: 'info',
+      })
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={() => !isDeleting && onClose()}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-biz-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl dark:bg-[#1C1C1E]"
+      >
+        <div className="mb-3 flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FF3B30]/12 text-[#FF3B30] dark:bg-[#FF453A]/20 dark:text-[#FF453A]">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
+          <h3 id="delete-biz-title" className="text-base font-bold text-neutral-900 dark:text-white">
+            Delete &ldquo;{business.name}&rdquo;?
+          </h3>
+        </div>
+
+        <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#A1A1A6]">
+          This will permanently delete <strong className="text-neutral-900 dark:text-white">{business.name}</strong> along with all its entries, registers, contacts, and team access. This action cannot be undone.
+        </p>
+
+        <div className="mt-4">
+          <label className="mb-1.5 block text-[11px] font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
+            Type <span className="font-bold text-neutral-900 dark:text-white">{business.name}</span> to confirm
+          </label>
+          <input
+            type="text"
+            autoFocus
+            value={confirmName}
+            onChange={(e) => setConfirmName(e.target.value)}
+            placeholder={business.name}
+            disabled={isDeleting}
+            className={`${inputCls} h-10 text-base sm:text-sm`}
+          />
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Btn
+            tone="ghost"
+            onClick={onClose}
+            disabled={isDeleting}
+          >
+            {t('act.cancel') || 'Cancel'}
+          </Btn>
+          <Btn
+            tone="danger"
+            onClick={handleDeleteBusiness}
+            disabled={
+              isDeleting ||
+              confirmName.trim().toLowerCase() !== business.name.trim().toLowerCase()
+            }
+          >
+            {isDeleting ? 'Deleting…' : 'Delete Permanently'}
+          </Btn>
+        </div>
+      </div>
+    </div>,
+    document.body
   )
 }
